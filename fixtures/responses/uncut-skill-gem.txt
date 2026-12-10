@@ -1,0 +1,6 @@
+status	ok
+title	Uncut Skill Gem (Level 19)
+price	each	0.77	0.0007			-87.24;411.00,320.80,232.30,178.90,-88.40,-84.40,-87.24	exchange:UncutGems:uncut-skill-gem-level-19
+league	Standard
+age	3
+

@@ -1,0 +1,180 @@
+warning: ignoring the client-specified setting 'trusted-public-keys', because it is a restricted setting and you are not a trusted user
+status	trade
+title	Oblivion Strike
+filter	0	0	Physical DPS 58	52	29	73	1	0	weapon			58	pDPS	1	
+filter	1	1	Elemental DPS 103	92	51	129	1	0	weapon			103	eDPS	1	
+filter	2	0	Attacks per second 1.20	1.08	0.6	1.5	0.01	0	weapon			1.2	APS	1	
+filter	3	0	Critical hit chance 5.00%	4.5	2.5	6.25	0.01	0	weapon			5	Crit	1	
+filter	4	0	Adds 5 to 82 Lightning Damage	39.15	31.5	47	0.01	0	mod		4	43.5	Lightning dmg	1	
+filter	5	0	Adds 27 to 36 Fire Damage	28.35	25.5	38	0.01	0	mod		5	31.5	Fire dmg	1	
+filter	6	0	Adds 9 to 13 Cold Damage	9	8	12	1	0	mod		8	11	Cold dmg	1	
+filter	7	0	+57 to Accuracy Rating	51	41	60	1	0	mod		1	57	Accuracy Rating	1	
+filter	8	0	15% increased Light Radius	15			1	0	mod		1	15	Light Radius	1	
+option	base	Rider Bow	Bow
+option	base_only	0
+option	corrupted	any
+option	item_corrupted	0
+option	status	instant
+option	base_preset	0
+option	preset	normal
+option	orbs_only	0
+searched	1
+summary	1	Exalted Orb	exalted	1.00	1–1 Exalted Orb	1
+listing	1	Exalted Orb	1.00	198d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwMiIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/1ea0e1977e/Bow02.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Onslaught Branch	
+preview	base	Ironwood Shortbow	
+preview	ilvl	82	
+preview	dps	pDPS 88 · eDPS 171	
+preview	explicit	Adds 75 to 111 Fire Damage	2
+preview	explicit	Adds 31 to 56 Cold Damage	4
+preview	explicit	+18% to Critical Damage Bonus	3
+preview	explicit	Gain 63 Life per enemy killed	2
+value	1	171
+listing	1	Exalted Orb	1.00	9d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwOCIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/90f84002ea/Bow08.png	
+preview	cells	2 4	
+preview	rarity	magic	
+preview	base	Electrocuting Warmonger Bow of the Lamprey	
+preview	ilvl	79	
+preview	dps	pDPS 101 · eDPS 99	
+preview	explicit	Adds 7 to 158 Lightning Damage	2
+preview	explicit	Leeches 8.21% of Physical Damage as Life	2
+value	1	99
+listing	1	Exalted Orb	1.00	16h	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwNSIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8861b7f497/Bow05.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Glyph Strike	
+preview	base	Cavalry Bow	
+preview	ilvl	80	
+preview	dps	pDPS 139 · eDPS 114	
+preview	explicit	31% increased Physical Damage	6
+preview	explicit	Adds 26 to 35 Cold Damage	5
+preview	explicit	Adds 4 to 104 Lightning Damage	4
+preview	explicit	+78 to Accuracy Rating	3
+preview	explicit	12% increased Attack Speed	3
+preview	explicit	5% increased Light Radius	3
+value	1	114
+listing	1	Exalted Orb	1.00	195d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwNyIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/7099d311a6/Bow07.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Fate Nock	
+preview	base	Fanatic Bow	
+preview	ilvl	81	
+preview	dps	pDPS 101 · eDPS 131	
+preview	explicit	Adds 5 to 9 Physical Damage	8
+preview	explicit	Adds 23 to 38 Cold Damage	5
+preview	explicit	Adds 7 to 150 Lightning Damage	3
+preview	explicit	+2.62% to Critical Hit Chance	4
+preview	explicit	+27 to Dexterity	3
+preview	explicit	Grants 5 Life per Enemy Hit	1
+value	1	131
+listing	1	Exalted Orb	1.00	340d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwNiIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b0a606586d/Bow06.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Carrion Rain	
+preview	base	Gemini Bow	
+preview	ilvl	82	
+preview	sockets	1 rune socket	
+preview	quality	Quality: +20%	
+preview	dps	pDPS 122 · eDPS 101	
+preview	implicit	+1% Surpassing chance to fire an additional Arrow	
+preview	desecrated	44% increased Physical Damage	5
+preview	desecrated	Adds 34 to 56 Cold Damage	4
+preview	desecrated	Adds 3 to 65 Lightning Damage	5
+preview	desecrated	+74 to Accuracy Rating	5
+preview	desecrated	11% increased Attack Speed	3
+preview	desecrated	+1 to Level of all Projectile Skills	0
+preview	desecrated	Grants 5 Life per Enemy Hit	1
+preview	corrupted	Corrupted	
+value	1	101
+listing	1	Exalted Orb	1.00	39d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwOCIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/90f84002ea/Bow08.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Brimstone Nock	
+preview	base	Warmonger Bow	
+preview	ilvl	78	
+preview	sockets	2 rune sockets	
+preview	quality	Quality: +20%	
+preview	dps	pDPS 101 · eDPS 238	
+preview	enchant	Adds 2 to 60 Lightning Damage	
+preview	enchant	Bonded: 60% increased Magnitude of Shock you inflict	
+preview	explicit	Adds 22 to 37 Fire Damage	6
+preview	explicit	Adds 37 to 52 Cold Damage	4
+preview	explicit	Adds 8 to 178 Lightning Damage	2
+preview	explicit	+3.35% to Critical Hit Chance	3
+preview	explicit	Gain 16 Mana per enemy killed	4
+preview	desecrated	+43% Surpassing chance to fire an additional Arrow	4
+preview	corrupted	Corrupted	
+value	1	238
+listing	1	Exalted Orb	1.00	179d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwNyIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/7099d311a6/Bow07.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Maelström Thunder	
+preview	base	Fanatic Bow	
+preview	ilvl	82	
+preview	dps	pDPS 147 · eDPS 103	
+preview	explicit	49% increased Physical Damage	8
+preview	explicit	Adds 67 to 90 Cold Damage	2
+preview	explicit	+618 to Accuracy Rating	1
+preview	explicit	9% increased Attack Speed	4
+preview	explicit	Grants 3 Life per Enemy Hit	3
+preview	explicit	Gain 28 Life per enemy killed	5
+value	1	103
+listing	1	Exalted Orb	1.00	96d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwMyIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/9ef6f2ee3a/Bow03.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Armageddon Twine	
+preview	base	Guardian Bow	
+preview	ilvl	77	
+preview	dps	pDPS 144 · eDPS 123	
+preview	implicit	28% chance to Chain an additional time	
+preview	explicit	Adds 14 to 24 Physical Damage	5
+preview	explicit	Adds 12 to 22 Cold Damage	7
+preview	explicit	Adds 1 to 147 Lightning Damage	3
+preview	explicit	+4.34% to Critical Hit Chance	2
+preview	explicit	17% increased Attack Speed	1
+preview	explicit	20% reduced Attribute Requirements	4
+value	1	123
+listing	1	Exalted Orb	1.00	364d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwMiIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/1ea0e1977e/Bow02.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Pain Rain	
+preview	base	Ironwood Shortbow	
+preview	ilvl	81	
+preview	sockets	1 rune socket	
+preview	dps	pDPS 139 · eDPS 116	
+preview	explicit	58% increased Physical Damage	3
+preview	explicit	Adds 47 to 78 Fire Damage	3
+preview	explicit	Adds 1 to 60 Lightning Damage	6
+preview	explicit	+142 to Accuracy Rating	3
+preview	explicit	30% reduced Attribute Requirements	2
+preview	explicit	+29 to Dexterity	2
+value	1	116
+listing	1	Exalted Orb	1.00	25d	1	exalted
+preview	icon	https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0Jhc2V0eXBlcy9Cb3cwNyIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/7099d311a6/Bow07.png	
+preview	cells	2 4	
+preview	rarity	rare	
+preview	name	Torment Blast	
+preview	base	Fanatic Bow	
+preview	ilvl	81	
+preview	dps	pDPS 91 · eDPS 137	
+preview	explicit	Adds 20 to 34 Fire Damage	6
+preview	explicit	Adds 7 to 167 Lightning Damage	2
+preview	explicit	+11 to Dexterity	7
+preview	explicit	Gain 27 Life per enemy killed	5
+value	1	137
+total	10000
+url	https://www.pathofexile.com/trade2/search/poe2/Standard/H4sIAAAAAAAAA42R3WrEIBCF32WuQzAxmphXKWVxk2kRsur60-2y5N07bilkCYVcedQ534yeB3yYJWGIMD4Ar9n4C9p02hxu72f_XC_GwqjadV0rSHeP_5RPOuGnC_einU_GkQtuqL2z9dndgNxBB5NeC6yz2ZprRlifDWLSiXBvGzTp2UR9XnCGMYWMFRhSgN9-MZNJdfGcOOdyUIzzDir40gsR_2bnqm4EwQ9xeqYEGzomd5h2qPlhTMN43yhOtB1HHWVIRYS26_cvEs3hOVrJpRKDEjtI-ZP330jJpu0MZVtcOb5kFHHKoTSijH4AuQDQBkICAAA
+league	Standard
+age	4
+

@@ -1,0 +1,20 @@
+status	trade
+title	Skull Song
+filter	0	0	Spirit 152	136	76	190	1	0	weapon			152	Spirit	1	
+filter	1	0	Rune sockets 1	1			1	0	base			1	Sockets	0	
+filter	2	0	+96 total maximum Mana	92.5	92.5	102.5	0.01	0	total			96	Mana	1	
+filter	3	0	+27 total to Intelligence	27	25	27	1	1	total			27	Int	1	
+filter	4	0	52% increased Spirit	51	51	55	1	0	mod		3	52	Spirit	1	
+filter	5	0	Allies in your Presence deal 2 to 34 added Attack Lightning Damage	17	17	21	1	0	mod		4	18	Allies in your Presence deal added Attack Lightning dmg	1	
+filter	6	0	18% increased Mana Regeneration Rate	16	10	19	1	0	mod		6	18	Mana Regeneration Rate	1	
+filter	7	0	Minions have 28% increased maximum Life	26	26	30	1	0	mod		5	28	Minions have Life	1	
+option	base	Shrine Sceptre	Sceptre
+option	base_only	0
+option	corrupted	no
+option	item_corrupted	0
+option	status	instant
+option	base_preset	0
+option	preset	normal
+option	orbs_only	1
+searched	0
+

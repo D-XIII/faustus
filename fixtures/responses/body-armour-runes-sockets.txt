@@ -1,0 +1,23 @@
+status	trade
+title	Hate Pelt
+filter	0	0	Armour 3075	2767	1537	3844	1	0	armour			3075	Armour	1	
+filter	1	0	Rune sockets 3	3			1	0	base			3	Sockets	0	
+filter	2	0	+32 total to Strength	31	31	33	1	0	total			32	Str	1	
+filter	3	0	No life modifiers				1	0	total				No life modifiers	0	
+filter	4	0	54% increased Armour, Evasion and Energy Shield	48	27	68	1	0	enchant			54	Armour, Evasion ES	0	
+filter	5	0	103% increased Armour	101	101	110	1	0	mod		1	103	Armour	1	
+filter	6	0	+70 to Armour	70	70	86	1	0	mod		1	70	Armour	1	
+filter	7	0	41% increased Armour	39	39	42	1	0	mod		1	41	Armour	1	
+filter	8	0	+256 to Armour	256	226	256	1	1	mod		2	256	Armour	1	
+filter	9	0	48% reduced Duration of Bleeding on You				1	0	mod		3	-48	Duration Bleeding on You	1	
+filter	10	0	Hits against you have 44% reduced Critical Damage Bonus	40	40	50	1	0	mod		1	44	Hits against you have Critical dmg Bonus	1	
+option	base	Soldier Cuirass	Body Armour
+option	base_only	0
+option	corrupted	no
+option	item_corrupted	0
+option	status	instant
+option	base_preset	0
+option	preset	normal
+option	orbs_only	1
+searched	0
+

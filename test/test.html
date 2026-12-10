@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../ui/theme.css"><link rel="stylesheet" href="../ui/app.css">
+<base href="../ui/">
+</head><body><div id="panel"></div>
+<script src="../test/fixtures.js"></script>
+<script>
+window.testBridge = msg => { if (msg.type === "size") document.title = "size " + msg.h; };
+</script>
+<script src="app.js"></script>
+<script>
+const name = new URLSearchParams(location.search).get("f") || "currency-divine";
+const fx = FIXTURES[name];
+pc.show(fx.item, fx.reply);
+</script>
+</body></html>

@@ -1,0 +1,17 @@
+status	trade
+title	Sprouting Silver Charm of the Bountiful
+filter	0	0	Used when you are affected by a Slow				1	0	implicit				Used when you are affected by Slow	1	
+filter	1	0	Recover 106 Life when Used	96	96	130	1	0	mod		5	106	Recover Life when Used	1	
+filter	2	0	51% increased Charges	47	47	54	1	0	mod		3	51	Charges	1	
+option	base	Silver Charm	Charm
+option	base_only	0
+option	corrupted	no
+option	item_corrupted	0
+option	status	instant
+option	base_preset	0
+option	preset	normal
+option	orbs_only	1
+searched	0
+league	Standard
+age	3
+

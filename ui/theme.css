@@ -1,0 +1,810 @@
+/* Theme for the overlay. `   the loader (RCSS has no variables). Edit live with POE_WAYTRADE_UI_DIR. */
+
+
+
+body, div, span, handle { display: block; }
+span { display: inline; }
+
+body {
+    position: absolute;
+    left: 40px;
+    top: 40px;
+    width: 370px;
+    font-family: Inter;
+    font-size: 12px;
+    color: #d7dae0;
+}
+
+#panel {
+    background-color: #111317;
+    border: 1px solid #262a31;
+    border-radius: 12px;
+}
+
+/* Header: the item, PoE-tooltip style. Dragging it moves the panel (and
+   locks it, like any click); a new check puts it back in its usual place. */
+#head {
+    position: relative;
+    padding: 12px 28px 10px;
+    text-align: center;
+    border-bottom: 1px solid #1f232a;
+    cursor: move;
+}
+#close {
+    position: absolute;
+    right: 8px;
+    top: 6px;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+    text-align: center;
+    font-size: 15px;
+    color: #5d636e;
+    border-radius: 6px;
+    cursor: pointer;
+}
+#close:hover { color: #f3f4f6; background-color: #1b1f26; }
+/* Buttons in a draggable header: a drag from them would end in a click,
+   since they move along under the pointer. */
+#close, #gear { drag: block; }
+
+.title { font-family: Cinzel; font-size: 17px; letter-spacing: 0.5px; }
+.base { font-family: Cinzel; font-size: 13px; }
+.subtitle { font-size: 11px; color: #8b919c; margin-top: 3px; }
+
+.normal { color: #c8c8c8; }
+.magic { color: #8888ff; }
+.rare { color: #ffff77; }
+.unique { color: #d0743a; }
+.gem { color: #1ba29b; }
+.currency { color: #c8bfa8; }
+.card { color: #c8c8c8; }
+
+.section { padding: 8px 14px 12px; }
+.status { padding: 12px 14px; color: #8b919c; text-align: center; }
+.error { color: #f0857a; }
+
+/* poe.ninja prices */
+.price { display: flex; align-items: baseline; justify-content: center; padding: 3px 0; }
+.price .label { color: #8b919c; margin-right: 8px; }
+.price .main { font-size: 22px; font-weight: 500; color: #f0d68a; }
+.price.compact .main { font-size: 15px; }
+.price .sub { font-size: 12px; color: #8b919c; margin-left: 8px; }
+.meta { display: flex; justify-content: center; margin-top: 6px; font-size: 11px; color: #5d636e; }
+.tag { background-color: #2a1f12; color: #e2a35a; border-radius: 6px; padding: 2px 8px; margin-right: 8px; }
+
+/* Trade filters */
+.filters { padding: 6px 14px; }
+/* A filter row is its own toggle: ticked rows get an accent bar and lit
+   text, unticked ones are dimmed. Tier and value sit in columns on the right;
+   the mod text stays on one line. */
+.filter { margin: 0 -14px 0 -14px; padding: 0 14px 0 11px; border-left: 3px solid transparent; }
+.filter.on { border-left-color: #5b4fb0; background-color: #16171f; }
+.filter:hover { background-color: #1a1c23; }
+.filter-main { display: flex; align-items: center; padding: 4px 0; cursor: pointer; }
+.mod-cell { flex: 1 1 0; min-width: 0; position: relative; }
+.mod { color: #aab8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Like APT: a long mod is one line ending in "…"; hovering the row shows the
+   whole text, wrapped, over the rows below, so nothing moves. It's drawn as
+   the row's own text running on (same background and colour, no frame), not
+   as a box of its own, and only for mods that are cut off ("cut", set in
+   ui.cpp). The pointer goes through it, so moving down reaches the next row. */
+.mod-full {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    z-index: 10;
+    padding-bottom: 5px;
+    background-color: #1a1c23;
+    color: #aab8ff;
+    white-space: normal;
+    pointer-events: none;
+}
+.filter:hover .mod-cell.cut .mod { visibility: hidden; }
+.filter:hover .mod-cell.cut .mod-full { display: block; }
+.filter.off .mod-full { color: #8b919c; }
+.filter.off .mod { color: #8b919c; }
+/* A catalysed mod's increase ("+20%"), before the tier. */
+.filter-main .increased { flex-shrink: 0; font-size: 11px; color: #8fb8d8; margin-left: 6px; }
+.filter-main .tier { width: 22px; flex-shrink: 0; text-align: right; font-size: 11px; color: #5d636e; margin-left: 6px; }
+/* A filter's bounds: one chip split into its minimum and its maximum ("max"
+   in faint text when there's none). Each half is clicked to type into
+   (PriceCheck::edit_bounds) and scrolled to step; the half being typed into
+   is framed in place, so nothing moves. */
+/* Every size fixed, none taken from the text, so a number changing never
+   moves the row. (No "empty" class here: .empty, below, adds padding.) */
+.bounds { flex-shrink: 0; display: flex; width: 77px; height: 18px; margin-left: 8px; background-color: #1b1f26; border-radius: 6px; }
+.bound { position: relative; flex: none; width: 38px; height: 16px; line-height: 16px; text-align: center; white-space: nowrap; border: 1px solid transparent; border-radius: 6px; color: #f3f4f6; }
+.bound:hover { background-color: #262b34; }
+.bound.no-max { color: #5d636e; }
+.bound.editing { border-color: #5b4fb0; background-color: #1d1a33; color: #e4e0fa; }
+.bound-gap { flex: none; width: 1px; height: 12px; margin-top: 3px; background-color: #2c313a; }
+.filter.off .bounds { background-color: transparent; }
+.filter.off .bound { color: #5d636e; }
+.filter.off .bound.no-max { color: #3a3f48; }
+/* A filter with only a maximum, or none to show. */
+.min { flex-shrink: 0; min-width: 40px; text-align: center; background-color: #1b1f26; border: 1px solid transparent; border-radius: 6px; padding: 1px 6px; color: #f3f4f6; margin-left: 8px; }
+.filter.off .min { background-color: transparent; color: #5d636e; }
+/* Pinned to the cell's left edge, out of the text flow, so a max-rolled
+   number stays centred in line with the others. */
+.star { position: absolute; left: 2px; top: 0; font-size: 9px; color: #f0d68a; }
+.filter.off .star { color: #8a7a4c; }
+
+/* Min/max range slider: a slim strip under every filter with a range, so
+   ticking a row never moves the rows below. A mark shows where the item's
+   own value sits. Unticked, it's a faint track; ticked, it gets its fill
+   and handles. With no maximum there's no right handle: the fill runs open
+   to the end (pressing near the end still drags out a maximum). The handles
+   centre on their value; the padding keeps both ends reachable. They're
+   10px circles drawn from a generated "disc:<fill>:<ring>" image (see
+   rml_renderer.cpp): RmlUi's border-radius looks square at this size. */
+.slider-row { padding: 0 0 3px 0; margin-top: -2px; }
+.range { height: 12px; padding: 0 7px; drag: drag; cursor: pointer; }
+.range-inner { position: relative; height: 12px; }
+.range-track, .range-fill { position: absolute; top: 5px; height: 2px; border-radius: 1px; }
+.range-track { left: 0; right: 0; background-color: #2c313a; }
+.filter.off .range-track { background-color: #1f2128; }
+.filter.off .range-fill, .filter.off .range-handle { display: none; }
+.range-fill { background-color: #5b4fb0; }
+.range-roll { position: absolute; top: 3px; width: 2px; height: 6px; margin-left: -1px; background-color: #4a4d5a; }
+.filter.on .range-roll { background-color: #e4e0fa; }
+.range-handle {
+    position: absolute;
+    top: 1px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    background-color: #e4e0fa; border: 2px solid #5b4fb0; border-radius: 50%; box-sizing: border-box;
+}
+.range:hover .range-handle { background-color: #ffffff; border: 2px solid #5b4fb0; border-radius: 50%; box-sizing: border-box; }
+
+.section-label { font-size: 10px; letter-spacing: 0.5px; color: #5d636e; margin: 6px 0 2px; }
+
+/* The price card: a row per price, its label on the left and the amount,
+   then the currency's icon, on the right. poe.ninja's rows come first; the
+   answer (a stack's total, or the trade estimate) is last, bigger, below a
+   rule. A faint line under a row's label says where its price comes from;
+   the price is centred on the label and that line together. */
+.price-card { margin: 10px 14px 0; padding: 7px 12px 8px; background-color: #1a1d24; border-radius: 10px; }
+.price-card.alone { margin-bottom: 12px; }
+.price-row { display: flex; align-items: center; min-height: 20px; padding: 2px 0; }
+.price-row.rule { border-top: 1px solid #262a31; margin-top: 4px; padding-top: 6px; }
+.price-row.stale { opacity: 0.45; }
+/* An unidentified unique's candidates: click one to search for it. */
+.price-row.pick { cursor: pointer; border-radius: 6px; margin: 0 -6px; padding-left: 6px; padding-right: 6px; }
+.price-row.pick:hover { background-color: #1b1f26; }
+.price-row.pick:hover .pr-label { color: #f3f4f6; }
+.pr-text { flex: 1; min-width: 0; margin-right: 10px; }
+.pr-label { color: #8b919c; }
+.pr-value { display: flex; align-items: center; flex-shrink: 0; }
+.pr-amount { font-size: 14px; font-weight: 500; color: #f0d68a; }
+/* Every row's icon centred in one column, whatever its size, and a little
+   lower than the line box's middle: digits sit low in Inter's line box. */
+.pr-icon-box { display: flex; justify-content: center; align-items: center; width: 22px; margin-left: 4px; }
+.pr-icon { position: relative; top: 1px; width: 18px; height: 18px; }
+.pr-sub { color: #8b919c; font-size: 11px; margin-left: 6px; }
+.pr-note { color: #5d636e; }
+.price-row.answer { min-height: 26px; }
+.answer .pr-amount { font-size: 19px; }
+.answer .pr-icon { width: 22px; height: 22px; }
+.pr-meta { display: flex; align-items: center; margin-top: 1px; font-size: 11px; color: #5d636e; }
+.pr-meta-text { flex: 1; min-width: 0; }
+.pr-meta .tag { margin: 0 0 0 8px; font-size: 10px; padding: 0 6px; }
+.pr-foot { margin-top: 4px; }
+
+/* A price's last week (<sparkline>, sparkline.cpp): the line takes the
+   element's colour, neutral whichever way the price went; only the change
+   is green or red, and its arrow says which. Small in a row (several
+   prices, or the compact setting), large under one item's price. Hovering a
+   graph shows the day under the pointer in place of the text marked
+   week-normal, in the same box, so nothing moves. */
+sparkline { display: block; color: #aab8ff; }
+.week-reading { display: none; }
+.reading .week-normal { display: none; }
+.reading .week-reading { display: block; color: #d7dae0; }
+.week-change.up { color: #6cc08b; }
+.week-change.down { color: #f0857a; }
+.spark-mini { flex-shrink: 0; width: 56px; height: 20px; margin-right: 10px; }
+/* The prices' column a fixed width, so rows' graphs line up. */
+.week-row .pr-value { min-width: 96px; justify-content: flex-end; }
+/* Part of the price above it: no rule of its own. */
+.trend { display: flex; align-items: center; margin-top: 4px; padding-bottom: 2px; }
+.trend.stale { opacity: 0.45; }
+.trend-chart { flex: 1; min-width: 0; margin-right: 12px; }
+.spark-big { width: 100%; height: 40px; }
+.trend-foot { margin-top: 4px; font-size: 10px; color: #5d636e; white-space: nowrap; overflow: hidden; }
+.trend-side { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+.trend-badge { border-radius: 6px; padding: 2px 8px; font-weight: 500; }
+.trend-badge.up { background-color: #13291d; color: #6cc08b; }
+.trend-badge.down { background-color: #3a1716; color: #f0857a; }
+.trend-days { margin-top: 4px; font-size: 10px; color: #5d636e; }
+/* Clicked through: the week, the last 30 days, the league. */
+.trend-side.cycles { cursor: pointer; }
+.trend-side.cycles:hover .trend-days { color: #d7dae0; }
+.trend-side.loading .trend-days { color: #8b919c; }
+/* Trade search options */
+/* The chips sit at the right, where they are on every item: a rare's base
+   toggle fills the space to their left, a unique has nothing there. */
+.options { display: flex; align-items: center; justify-content: flex-end; padding: 10px 14px 2px; }
+/* Fixed layout: labels never wrap, and the corrupted button keeps one width,
+   so clicking either control doesn't move anything. Like the filter rows,
+   the base and corruption chips always name the item's own base and state,
+   and are lit when the search keeps to it; dim, it's any base of the
+   category, or any corruption. The base item preset locks the base on. */
+.base-toggle {
+    flex: 1;
+    min-width: 0;
+    margin-right: 8px;
+    padding: 3px 8px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border: 1px solid #2c313a;
+    border-radius: 8px;
+    color: #8b919c;
+    cursor: pointer;
+    transition: background-color color 0.12s linear-out;
+}
+.base-toggle:hover { background-color: #1b1f26; color: #f3f4f6; }
+.base-toggle.on { border-color: #5b4fb0; color: #f3f4f6; }
+.base-toggle.locked { cursor: default; }
+.base-toggle.locked:hover { background-color: transparent; }
+.toggle-chip {
+    width: 78px;
+    flex-shrink: 0;
+    padding: 3px 0;
+    text-align: center;
+    white-space: nowrap;
+    border: 1px solid #2c313a;
+    border-radius: 8px;
+    color: #8b919c;
+    cursor: pointer;
+    transition: background-color color 0.12s linear-out;
+}
+.toggle-chip:hover { color: #f3f4f6; }
+.toggle-chip.corr.no.on { background-color: #13291d; border-color: #2a5a3c; color: #6cc08b; }
+.toggle-chip.corr.yes.on { background-color: #3a1716; border-color: #6a2a26; color: #e0625a; }
+/* "Base item": APT's crafting-base preset, offered for fractured,
+   influenced, synthesised and high item level bases. */
+.toggle-chip.preset { width: 70px; margin-right: 8px; }
+.toggle-chip.preset.on { background-color: #2a2546; border-color: #5b4fb0; color: #e4e0fa; }
+/* "6-link": a 6-link searches 6-linked items only; dim, any links. */
+.toggle-chip.links { width: 52px; margin-right: 8px; }
+.toggle-chip.links.on { background-color: #2a2546; border-color: #5b4fb0; color: #e4e0fa; }
+/* "Unidentified": an unidentified item searches unidentified ones only
+   (a gamble on the rolls, like a Watcher's Eye); dim, any. Red like the
+   game's "Unidentified" line. */
+.toggle-chip.unid { width: 86px; margin-right: 8px; }
+.toggle-chip.unid.on { background-color: #3a1716; border-color: #6a2a26; color: #e0625a; }
+
+/* Trade results */
+.results { border-top: 1px solid #1f232a; padding: 8px 14px 12px; }
+/* The listings as a table: price, a gem's level and quality, what each has
+   of the searched filters (three at most), how many, and when listed. */
+.list-head { display: flex; align-items: center; padding: 0 0 3px; font-size: 10px; color: #5d636e; }
+.listing { display: flex; align-items: center; padding: 5px 0; border-top: 1px solid #1a1d23; }
+.amount { flex: 1; min-width: 0; display: flex; align-items: center; }
+.col { flex-shrink: 0; width: 48px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col.gem { width: 44px; color: #1ba29b; }
+.col.value { color: #aab8ff; }
+.list-head .col.gem { color: #5d636e; }
+.head-col { position: relative; overflow: visible; }
+.col-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A cut name in full, over the header, on hover. */
+.col-full {
+    display: none;
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    margin-bottom: 2px;
+    padding: 2px 6px;
+    white-space: nowrap;
+    background-color: #1b1f26;
+    border: 1px solid #262a31;
+    border-radius: 6px;
+    color: #d7dae0;
+}
+.head-col:hover .col-full { display: block; }
+/* The "Price" header switches the listings between the small unit and
+   divines only (their icons) and any currency. */
+.price-head { position: relative; display: flex; align-items: center; cursor: pointer; }
+.price-head:hover { color: #8b919c; }
+.price-head .col-full { right: auto; left: 0; }
+.price-head:hover .col-full { display: block; }
+.head-icon { width: 13px; height: 13px; margin-left: 3px; }
+.count-cell { flex-shrink: 0; width: 34px; display: flex; justify-content: flex-end; }
+.list-head .count-cell { color: #5d636e; }
+.amount-value { color: #f0d68a; font-weight: 500; }
+.cur-icon { position: relative; top: 1px; width: 18px; height: 18px; margin-left: 5px; flex-shrink: 0; }
+.amount-sub { color: #8b919c; font-size: 11px; margin-left: 6px; }
+.pv-name.gem { color: #1ba29b; }
+.count { background-color: #1b1f26; border-radius: 6px; padding: 1px 6px; font-size: 11px; color: #d7dae0; }
+.age { flex-shrink: 0; width: 58px; text-align: right; color: #5d636e; }
+.listing .age.old { color: #41464f; }
+.empty { color: #8b919c; padding: 6px 0; }
+
+.actions { display: flex; margin-top: 8px; }
+.actions .button { margin-left: 6px; }
+.actions .button:first-child { margin-left: 0; }
+.stale-note { color: #e2a35a; font-size: 11px; margin-bottom: 4px; }
+.listings.stale { opacity: 0.45; }
+.button {
+    flex: 1;
+    text-align: center;
+    border-radius: 8px;
+    padding: 6px;
+    font-weight: 500;
+    background-color: #5b4fb0;
+    color: #e4e0fa;
+    cursor: pointer;
+    transition: background-color 0.1s linear-out;
+}
+.button:hover { background-color: #6a5ec4; }
+.button:active { background-color: #4d4296; }
+.button.secondary { background-color: transparent; border: 1px solid #2c313a; color: #d7dae0; }
+.button.secondary:hover { background-color: #1b1f26; color: #f3f4f6; }
+
+.hint { text-align: center; font-size: 10px; color: #5d636e; padding: 0 0 8px; }
+
+/* Map check */
+.verdict { margin: 10px 14px 0; padding: 7px 10px; border-radius: 8px; font-weight: 500; }
+.verdict.deadly { background-color: #3a1716; color: #e0625a; }
+.verdict.warning { background-color: #2a1f12; color: #e2a35a; }
+.verdict.clean { background-color: #13291d; color: #6cc08b; }
+
+.chips { display: flex; flex-wrap: wrap; padding: 8px 14px 0; }
+.chip { background-color: #1b1f26; border-radius: 6px; padding: 2px 8px; margin: 0 6px 6px 0; color: #f3f4f6; }
+.chip-label { color: #8b919c; }
+
+/* A map's poe.ninja price and the switch to its price check */
+.map-price { display: flex; align-items: center; padding: 0 14px 6px; }
+.map-price-text { flex: 1; }
+.map-price-value { color: #f0d68a; }
+.toggle-chip.view { width: 86px; margin-left: 8px; }
+.view-row { display: flex; justify-content: center; padding: 0 14px 10px; }
+.view-row .toggle-chip.view { margin-left: 0; }
+.profiles { display: flex; align-items: center; justify-content: flex-end; padding: 2px 14px 4px; font-size: 11px; color: #8b919c; }
+.profiles-label { margin-right: 4px; }
+.profile {
+    width: 26px;
+    text-align: center;
+    padding: 2px 0;
+    margin-left: 4px;
+    border-radius: 6px;
+    border: 1px solid #2c313a;
+    color: #8b919c;
+    font-family: Cinzel;
+    cursor: pointer;
+}
+.profile:hover { color: #f3f4f6; }
+.profile.active { border-color: #5b4fb0; background-color: #5b4fb0; color: #e4e0fa; }
+
+.mods { padding: 4px 8px 8px; }
+.mapmod {
+    display: flex;
+    align-items: center;
+    padding: 6px 8px 6px 9px;
+    margin-bottom: 3px;
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    color: #aab8ff;
+    cursor: pointer;
+}
+.mapmod:hover { background-color: #1b1f26; }
+.mapmod.deadly { background-color: #3a1716; border-left-color: #e0625a; color: #f3c9c5; }
+.mapmod.warning { background-color: #2a1f12; border-left-color: #e2a35a; color: #f0dcc0; }
+.mapmod.good { background-color: #13291d; border-left-color: #6cc08b; color: #cfe9d8; }
+.mapmod-text { flex: 1; }
+/* The mark as a pill in a fixed column on the right (like the price check's
+   value pills), there even when unmarked, so marking never rewraps text. */
+.mapmod-tag {
+    flex-shrink: 0;
+    width: 58px;
+    margin-left: 8px;
+    padding: 1px 0;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+.deadly .mapmod-tag { color: #e0625a; background-color: #4a1c1a; border-color: #6a2a26; }
+.warning .mapmod-tag { color: #e2a35a; background-color: #3a2a16; border-color: #5c4322; }
+.good .mapmod-tag { color: #6cc08b; background-color: #1a3a28; border-color: #2a5a3c; }
+
+/* Debug panel */
+#debug { left: auto; right: 40px; width: 340px; }
+#debug .line { padding: 1px 14px; font-size: 11px; }
+
+
+/* Hover preview of a listed item, beside the panel (away from the inventory
+   or stash it sits against), PoE-tooltip style. */
+.listing { position: relative; }
+.listing:hover { background-color: #171a20; }
+.preview {
+    display: none;
+    position: absolute;
+    right: 100%;
+    bottom: -6px;
+    margin-right: 23px;
+    width: 280px;
+    padding: 10px 12px;
+    background-color: #111317;
+    border: 1px solid #262a31;
+    border-radius: 10px;
+    text-align: center;
+}
+body.preview-right .preview { right: auto; left: 100%; margin-right: 0; margin-left: 23px; }
+.listing:hover .preview { display: block; }
+.pv-name { font-weight: 500; font-size: 13px; color: #c8c8c8; }
+.pv-name.magic { color: #8888ff; }
+.pv-name.rare { color: #ffff77; }
+.pv-name.unique { color: #d0743a; }
+.pv-meta { color: #8b919c; font-size: 11px; margin-top: 2px; }
+.pv-divider, .pv-line.divider { height: 1px; background-color: #1f232a; margin: 6px 20px; }
+.pv-line { color: #8888ff; padding: 1px 0; }
+.pv-line.quality { color: #8b919c; }
+.pv-line.enchant { color: #b8daf2; }
+.pv-line.imbued { color: #b8daf2; margin-top: 4px; }
+.pv-line.crafted { color: #b4b4ff; }
+.pv-line.fractured { color: #a29162; }
+.pv-line.veiled { color: #b8a3e0; }
+.pv-line.desecrated { color: #8fd18f; }
+.pv-line.scourge { color: #ff8a4c; }
+.pv-line.influence { color: #8b919c; }
+.pv-line.mirrored { color: #9ad0f0; margin-top: 4px; }
+.pv-line.corrupted, .pv-line.unidentified { color: #e0625a; margin-top: 4px; }
+/* The item's image, with its sockets and links on top, as in game. */
+.pv-art { position: relative; margin: 2px auto 6px; }
+.pv-art img { display: block; }
+.pv-socket { position: absolute; }
+.pv-more { color: #5d636e; font-size: 11px; margin-top: 6px; }
+
+/* Affix tiers: T1 a subtle gold, T2 silver, T3 bronze, lower ones grey. */
+.tier.T1 { color: #c9a85a; }
+.tier.T2 { color: #a9b0ba; }
+.tier.T3 { color: #a87a55; }
+
+/* Fractured mods in PoE's fractured gold, with a gold bar when ticked.
+   Row classes are "sec-" + the filter's section (plain "base" would pick up
+   the item header's .base style). */
+.filter.sec-fractured .mod, .filter.sec-fractured .mod-full { color: #c6b07a; }
+.filter.sec-fractured.on { border-left-color: #a88f52; background-color: #1a1710; }
+.filter.sec-fractured.off .mod, .filter.sec-fractured.off .mod-full { color: #8e7f57; }
+.filter.sec-fractured .range-fill { background-color: #a88f52; }
+.filter.sec-fractured .range-handle { background-color: #efe3c2; border: 2px solid #a88f52; border-radius: 50%; box-sizing: border-box; }
+.pv-line.fractured { color: #c6b07a; }
+
+/* Crafted mods in PoE's crafted blue, like the listings' crafted lines. */
+.filter.sec-crafted .mod, .filter.sec-crafted .mod-full { color: #b4b4ff; }
+.filter.sec-crafted.on { border-left-color: #7a7ad6; background-color: #15152a; }
+.filter.sec-crafted.off .mod, .filter.sec-crafted.off .mod-full { color: #8585c0; }
+.filter.sec-crafted .range-fill { background-color: #7a7ad6; }
+.filter.sec-crafted .range-handle { background-color: #e2e2ff; border: 2px solid #7a7ad6; border-radius: 50%; box-sizing: border-box; }
+
+/* Veiled mods in the listings' veiled lilac. */
+.filter.sec-veiled .mod, .filter.sec-veiled .mod-full { color: #b8a3e0; }
+.filter.sec-veiled.on { border-left-color: #8a6fc0; background-color: #1a1524; }
+.filter.sec-veiled.off .mod, .filter.sec-veiled.off .mod-full { color: #8a7aa8; }
+
+/* Eldritch implicits in their altar's colours: the Searing Exarch's ember
+   orange-red, the Eater of Worlds' deep blue. */
+.filter.sec-exarch .mod, .filter.sec-exarch .mod-full { color: #f2905e; }
+.filter.sec-exarch.on { border-left-color: #d0512a; background-color: #22130d; }
+.filter.sec-exarch.off .mod, .filter.sec-exarch.off .mod-full { color: #b5694a; }
+.filter.sec-exarch .range-fill { background-color: #d0512a; }
+.filter.sec-exarch .range-handle { background-color: #ffd9c2; border: 2px solid #d0512a; border-radius: 50%; box-sizing: border-box; }
+.filter.sec-eater .mod, .filter.sec-eater .mod-full { color: #6fb4ec; }
+.filter.sec-eater.on { border-left-color: #2f78c4; background-color: #0e1724; }
+.filter.sec-eater.off .mod, .filter.sec-eater.off .mod-full { color: #5384b0; }
+.filter.sec-eater .range-fill { background-color: #2f78c4; }
+.filter.sec-eater .range-handle { background-color: #cfe5fb; border: 2px solid #2f78c4; border-radius: 50%; box-sizing: border-box; }
+
+/* Corruption implicits (a Vaal Orb's) in corrupted crimson, like the game's
+   "Corrupted" line: redder and darker than the Exarch's orange. */
+.filter.sec-corruption .mod, .filter.sec-corruption .mod-full { color: #e8656e; }
+.filter.sec-corruption.on { border-left-color: #b8323e; background-color: #230e12; }
+.filter.sec-corruption.off .mod, .filter.sec-corruption.off .mod-full { color: #a8545b; }
+.filter.sec-corruption .range-fill { background-color: #b8323e; }
+.filter.sec-corruption .range-handle { background-color: #fbd0d4; border: 2px solid #b8323e; border-radius: 50%; box-sizing: border-box; }
+
+/* Influence flags in their influence's color, only when ticked; unticked
+   they look like any other filter. */
+.filter.sec-shaper.on .mod, .filter.sec-shaper.on .mod-full { color: #8fb4ea; }
+.filter.sec-shaper.on { border-left-color: #4f7fc9; background-color: #121925; }
+.filter.sec-elder.on .mod, .filter.sec-elder.on .mod-full { color: #b99ad8; }
+.filter.sec-elder.on { border-left-color: #8661b0; background-color: #1a1522; }
+.filter.sec-crusader.on .mod, .filter.sec-crusader.on .mod-full { color: #e3d48a; }
+.filter.sec-crusader.on { border-left-color: #c2ad4e; background-color: #1c1a10; }
+.filter.sec-redeemer.on .mod, .filter.sec-redeemer.on .mod-full { color: #8fd6df; }
+.filter.sec-redeemer.on { border-left-color: #4fa9b6; background-color: #111c1e; }
+.filter.sec-hunter.on .mod, .filter.sec-hunter.on .mod-full { color: #9fcf86; }
+.filter.sec-hunter.on { border-left-color: #6a9f4f; background-color: #141c11; }
+.filter.sec-warlord.on .mod, .filter.sec-warlord.on .mod-full { color: #e59a7a; }
+.filter.sec-warlord.on { border-left-color: #c0603e; background-color: #1f1411; }
+
+/* Settings page (settings.rml): the price panel's look, a bit wider, with
+   tabs. Dragged by its header. */
+#settings { left: 30%; top: 12%; width: 440px; }
+#settings-head {
+    position: relative;
+    padding: 12px 20px 0;
+    text-align: center;
+    border-bottom: 1px solid #1f232a;
+    cursor: move;
+}
+#settings-head .subtitle { margin-bottom: 8px; }
+#settings .tabs { display: flex; justify-content: center; }
+#settings .tab {
+    padding: 6px 10px 8px;
+    color: #8b919c;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+}
+#settings .tab:hover { color: #f3f4f6; }
+#settings .tab.on { color: #f3f4f6; border-bottom-color: #5b4fb0; }
+.settings-body { padding: 10px 20px 12px; }
+.group-label { font-size: 10px; color: #8b919c; letter-spacing: 0.6px; margin-bottom: 6px; }
+.group-label.spaced { margin-top: 14px; }
+.setting-row { display: flex; align-items: center; padding: 7px 0; }
+.setting-row.ruled { border-top: 1px solid #1a1d23; }
+.setting-text { flex: 1 1 0; min-width: 0; }
+.setting-name { color: #f3f4f6; }
+.setting-desc { font-size: 11px; color: #8b919c; margin-top: 2px; }
+.setting-desc.warn { color: #e2a35a; }
+.setting-foot { font-size: 11px; color: #8b919c; margin-top: 8px; }
+
+/* A hotkey's button; "capturing" waits for the new keys. */
+.key {
+    width: 118px;
+    flex-shrink: 0;
+    padding: 5px 0;
+    text-align: center;
+    border: 1px solid #2c313a;
+    border-radius: 8px;
+    background-color: #1b1f26;
+    color: #f3f4f6;
+    cursor: pointer;
+}
+.key:hover { border-color: #5b4fb0; }
+.key.capturing { background-color: #2a2546; border-color: #5b4fb0; color: #e4e0fa; }
+.key.warned { background-color: #2a1f12; border-color: #6a5426; color: #e2a35a; }
+.key.off { color: #5d636e; }
+.key-off { margin-right: 8px; color: #5d636e; cursor: pointer; }
+.key-off:hover { color: #f3f4f6; }
+.key-warning {
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background-color: #2a1f12;
+    border: 1px solid #6a5426;
+}
+.key-warning-title { color: #e2a35a; font-weight: 500; }
+.key-warning-text { font-size: 11px; margin: 3px 0 8px; }
+
+#settings .button-row { display: flex; }
+#settings .button {
+    flex: 1 1 0;
+    margin: 0 3px;
+    padding: 5px 0;
+    text-align: center;
+    white-space: nowrap;
+    border-radius: 8px;
+    border: 1px solid #2c313a;
+    background-color: transparent;
+    color: #d7dae0;
+    font-weight: normal;
+    cursor: pointer;
+}
+#settings .setting-row .button { flex: 0 0 auto; width: 130px; margin: 0; }
+/* On / Off, as wide as a hotkey's button above it. */
+#settings .button-row.toggle { flex-shrink: 0; width: 118px; }
+#settings .setting-row .toggle .button { flex: 1 1 0; width: auto; margin: 0 0 0 4px; }
+#settings .setting-row .toggle .button:first-child { margin-left: 0; }
+#settings .button:hover { background-color: #1b1f26; color: #f3f4f6; }
+#settings .button.on { background-color: #2a2546; border-color: #5b4fb0; color: #e4e0fa; }
+#settings .button.primary { background-color: #5b4fb0; border-color: #5b4fb0; color: #f3f4f6; }
+#settings .button.warn { border-color: #6a5426; color: #e2a35a; }
+
+/* The league picker: two to a row, so poe.ninja's softcore / hardcore pairs
+   line up. */
+.league-grid { display: flex; flex-wrap: wrap; }
+.league-cell { width: 50%; margin-bottom: 6px; }
+#settings .league-cell .button { overflow: hidden; }
+.league-now { font-size: 10px; color: #8b919c; margin-top: 1px; }
+#settings .button.on .league-now { color: #e4e0fa; }
+
+.stepper { display: flex; align-items: center; flex-shrink: 0; }
+.step {
+    width: 26px;
+    height: 26px;
+    line-height: 24px;
+    text-align: center;
+    border: 1px solid #2c313a;
+    border-radius: 8px;
+    color: #d7dae0;
+    cursor: pointer;
+}
+.step:hover { background-color: #1b1f26; color: #f3f4f6; }
+.step-value {
+    width: 58px;
+    margin: 0 6px;
+    padding: 4px 0;
+    text-align: center;
+    border-radius: 6px;
+    background-color: #1b1f26;
+    color: #f3f4f6;
+    font-weight: 500;
+}
+.step-value.fixed { width: auto; margin: 0; }
+
+/* The map check's atlas numbers: click to type, or the wheel. */
+.effect-field {
+    flex-shrink: 0;
+    width: 58px;
+    padding: 4px 0;
+    text-align: center;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background-color: #1b1f26;
+    color: #f3f4f6;
+    font-weight: 500;
+    cursor: pointer;
+}
+.effect-field:hover { border-color: #2c313a; }
+.effect-field.editing { border-color: #5b4fb0; background-color: #1d1a33; color: #e4e0fa; }
+/* Threads used with a map: the first n lit. */
+.thread-dots { display: flex; flex-shrink: 0; width: 58px; justify-content: space-between; }
+.thread-dot {
+    width: 14px;
+    height: 14px;
+    border: 1px solid #2c313a;
+    border-radius: 7px;
+    background-color: #1b1f26;
+    cursor: pointer;
+}
+.thread-dot:hover { border-color: #5b4fb0; }
+.thread-dot.on { background-color: #5b4fb0; border-color: #5b4fb0; }
+
+/* Map roller (map_roller.rml): the settings page's look, narrower. Dragged
+   by its header. */
+#roller { left: 34%; top: 14%; width: 380px; }
+#roller-head {
+    position: relative;
+    padding: 12px 20px 10px;
+    text-align: center;
+    border-bottom: 1px solid #1f232a;
+    cursor: move;
+}
+.roller-profiles { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 4px; font-size: 11px; color: #8b919c; }
+/* A property's tick: lit when the search wants it. */
+.tick {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    margin-right: 10px;
+    border: 1px solid #2c313a;
+    border-radius: 4px;
+    background-color: #1b1f26;
+    cursor: pointer;
+}
+.tick:hover { border-color: #5b4fb0; }
+.tick.on { background-color: #5b4fb0; border-color: #5b4fb0; }
+.want { cursor: pointer; }
+.want .setting-name { color: #8b919c; }
+.want.on .setting-name { color: #f3f4f6; }
+.effect-field.roller-min { margin: 0 6px; }
+/* The searches: each lights up the maps to keep, so it's always the grey
+   ones that get rerolled. The last one used (the hotkey repeats it) is lit. */
+.roll-actions { display: flex; margin-top: 14px; }
+.roll-button {
+    position: relative;
+    flex: 1 1 0;
+    margin-left: 8px;
+    padding: 8px 0;
+    border-radius: 8px;
+    border: 1px solid #2c313a;
+    background-color: #1b1f26;
+    text-align: center;
+    color: #f3f4f6;
+    font-weight: 500;
+    font-size: 13px;
+    cursor: pointer;
+}
+.roll-button:first-child { margin-left: 0; }
+.roll-button:hover { border-color: #5b4fb0; }
+.roll-button.last { background-color: #2a2546; border-color: #5b4fb0; color: #e4e0fa; }
+/* What a button lights, shown while hovering it. */
+.roll-tip {
+    display: none;
+    position: absolute;
+    left: 0;
+    width: 240px;
+    top: 100%;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid #262a31;
+    background-color: #0b0d10;
+    color: #d7dae0;
+    font-weight: normal;
+    font-size: 11px;
+    text-align: left;
+    z-index: 10;
+}
+.roll-button:hover .roll-tip { display: block; }
+/* The right one's opens leftwards, inside the panel. */
+.roll-button + .roll-button .roll-tip { left: auto; right: 0; }
+/* Copy: rarely needed, so a link on the status line. */
+.roll-copy { flex-shrink: 0; margin-left: 10px; color: #aab8ff; cursor: pointer; }
+.roll-copy:hover { color: #f3f4f6; }
+.roll-status { display: flex; justify-content: space-between; margin: 8px 0 2px; font-size: 11px; color: #8b919c; }
+.roll-status.pending { color: #5d636e; }
+.roll-deadly { flex: 1 1 0; min-width: 0; }
+.roll-lengths { flex-shrink: 0; margin-left: 8px; }
+.roll-lengths.over { color: #f0857a; }
+
+.about-row { display: flex; padding: 5px 0; border-bottom: 1px solid #1a1d23; }
+.about-label { width: 110px; flex-shrink: 0; color: #8b919c; }
+.about-value { flex: 1 1 0; min-width: 0; color: #f3f4f6; word-break: break-all; }
+
+.settings-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 20px;
+    border-top: 1px solid #1f232a;
+    font-size: 11px;
+}
+.settings-foot .note { color: #8b919c; }
+.settings-foot .note.error { color: #f0857a; }
+.settings-foot .link { color: #aab8ff; cursor: pointer; }
+.settings-foot .link:hover { color: #f3f4f6; }
+
+/* The price and map panels' way into the settings. */
+#gear {
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+#gear img { width: 14px; height: 14px; margin: 3px; image-color: #5d636e; }
+#gear:hover { background-color: #1b1f26; }
+#gear:hover img { image-color: #f3f4f6; }
+
+/* Start-up notice (toast.rml): a few seconds under PoE's login box when the
+   game starts, like APT's; animated in ui.cpp. Clicks go through to the
+   game. */
+#toast { left: 0; top: 0; width: auto; max-width: 520px; }
+#toast { transform-origin: 50% 100%; }
+#toast #panel { padding: 9px 18px; text-align: center; border-color: #2f2a4a; }
+.toast-title { font-family: Cinzel; font-size: 15px; }
+.toast-state { font-family: Inter; font-size: 12px; color: #6cc08b; margin-left: 6px; }
+.toast-state.busy { color: #8b919c; }
+.toast-line { font-size: 11px; color: #8b919c; margin-top: 3px; }
+.toast-line.warn { color: #e2a35a; }
+
+/* Display scan labels: a small price tag above each item display's
+   tooltip. The document covers the screen; clicks pass through it. */
+#scan { left: 0; top: 0; width: 100%; height: 100%; }
+.scan-label {
+    position: absolute;
+    max-width: 420px;
+    padding: 5px 14px 7px;
+    text-align: center;
+    background-color: #111317e8;
+    border: 1px solid #262a31;
+    border-radius: 8px;
+}
+.scan-label.best { border: 2px solid #f0d68a; }
+.scan-price { font-size: 24px; color: #f0d68a; }
+.scan-icon { width: 26px; height: 26px; margin-right: 4px; vertical-align: middle; }
+.scan-label.pending .scan-price { color: #8b919c; }
+.scan-title { font-size: 14px; color: #d7dae0; white-space: nowrap; }
+.scan-note { font-size: 12px; color: #8b919c; }

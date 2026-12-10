@@ -1,0 +1,21 @@
+status	trade
+title	Oblivion Strike
+filter	0	0	Physical DPS 58	52	29	73	1	0	weapon			58	pDPS	1	
+filter	1	1	Elemental DPS 103	92	51	129	1	0	weapon			103	eDPS	1	
+filter	2	0	Attacks per second 1.20	1.08	0.6	1.5	0.01	0	weapon			1.2	APS	1	
+filter	3	0	Critical hit chance 5.00%	4.5	2.5	6.25	0.01	0	weapon			5	Crit	1	
+filter	4	0	Adds 5 to 82 Lightning Damage	39.15	31.5	47	0.01	0	mod		4	43.5	Lightning dmg	1	
+filter	5	0	Adds 27 to 36 Fire Damage	28.35	25.5	38	0.01	0	mod		5	31.5	Fire dmg	1	
+filter	6	0	Adds 9 to 13 Cold Damage	9	8	12	1	0	mod		8	11	Cold dmg	1	
+filter	7	0	+57 to Accuracy Rating	51	41	60	1	0	mod		1	57	Accuracy Rating	1	
+filter	8	0	15% increased Light Radius	15			1	0	mod		1	15	Light Radius	1	
+option	base	Rider Bow	Bow
+option	base_only	0
+option	corrupted	no
+option	item_corrupted	0
+option	status	instant
+option	base_preset	0
+option	preset	normal
+option	orbs_only	1
+searched	0
+

@@ -1,0 +1,15 @@
+status	trade
+title	Sapphire Ring
+filter	0	1	+23% total Elemental Resistance	20	20	30	1	0	total			23	Ele res	1	
+option	base_only	0
+option	corrupted	no
+option	item_corrupted	0
+option	status	instant
+option	base_preset	0
+option	preset	normal
+option	unidentified	0
+option	orbs_only	1
+searched	0
+league	Standard
+age	3
+

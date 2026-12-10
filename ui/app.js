@@ -1,0 +1,723 @@
+// poe-pricecheck UI: Waytrade's price check panel (assets/ui/price_check.rml
+// + the model built in src/ui.cpp), redone in HTML for an X11 window.
+//
+// The Python shell (pricecheck/app.py) talks to poe-waytrade-daemon and
+// calls window.pc.show(itemText, replyText). We ask it for more over
+// window.webkit.messageHandlers.bridge (or a stub, in the browser test page).
+"use strict";
+
+const SMALL_ID = "exalted", SMALL_NAME = "Exalted Orb", SMALL_SUFFIX = "ex";  // PoE2
+const PREVIEW_CELL = 47;
+
+// ---------------------------------------------------------------- bridge
+
+let nextReq = 1;
+const pending = new Map();
+
+function post(msg) {
+    const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge;
+    if (h) h.postMessage(JSON.stringify(msg));
+    else if (window.testBridge) window.testBridge(msg);
+}
+
+// A daemon request: resolves with its raw reply text.
+function request(text) {
+    const id = nextReq++;
+    return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        post({ type: "req", id, text });
+    });
+}
+
+// ---------------------------------------------------------------- parsing
+
+function parseWeek(field) {
+    if (!field) return null;
+    const [change, days] = field.split(";");
+    if (days === undefined) return null;
+    return { change: parseFloat(change), data: days.split(",").map(d => (d === "" ? null : parseFloat(d))) };
+}
+
+function parseReply(text) {
+    const r = {
+        status: "", message: "", title: "", subtitle: "", league: "", age: -1,
+        prices: [], filters: [], options: {}, listings: [], searched: false,
+        summary: null, total: "", url: "",
+    };
+    let cur = null;
+    for (const line of text.split("\n")) {
+        if (!line) continue;
+        const [key, ...f] = line.split("\t");
+        switch (key) {
+        case "status": r.status = f[0]; break;
+        case "message": r.message = f[0] || ""; break;
+        case "title": r.title = f[0] || ""; break;
+        case "subtitle": r.subtitle = f[0] || ""; break;
+        case "league": r.league = f[0] || ""; break;
+        case "age": r.age = parseInt(f[0], 10); break;
+        case "price":
+            r.prices.push({
+                label: f[0] || "", chaos: parseFloat(f[1]), divine: parseFloat(f[2]),
+                listings: f[3] || "", unique: f[4] || "", week: parseWeek(f[5]), history: f[6] || "",
+            });
+            break;
+        case "filter":
+            r.filters.push({
+                index: parseInt(f[0], 10), enabled: f[1] === "1", label: f[2] || "", min: f[3] || "",
+                lo: parseFloat(f[4]), hi: parseFloat(f[5]), step: parseFloat(f[6]) || 1,
+                max_roll: f[7] === "1", section: f[8] || "", max: f[9] || "", tier: parseInt(f[10], 10) || 0,
+                roll: f[11] || "", column: f[12] || "", draw_slider: f[13] === "1",
+            });
+            break;
+        case "option":
+            if (f[0] === "base") r.options.base = { type: f[1] || "", category: f[2] || "" };
+            else r.options[f[0]] = f[1];
+            break;
+        case "searched": r.searched = f[0] === "1"; break;
+        case "summary":
+            r.summary = { amount: f[0], currency: f[1], currency_id: f[2], chaos: parseFloat(f[3]),
+                          range: f[4] || "", capped: f[5] === "1" };
+            break;
+        case "listing":
+            cur = { amount: f[0], currency: f[1], chaos: parseFloat(f[2]), age: f[3] || "",
+                    count: parseInt(f[4], 10) || 1, currency_id: f[5] || "", preview: [], values: {} };
+            r.listings.push(cur);
+            break;
+        case "preview": if (cur) cur.preview.push({ kind: f[0], text: f[1] || "", tier: parseInt(f[2], 10) || 0 }); break;
+        case "value": if (cur) cur.values[parseInt(f[0], 10)] = f[1] || ""; break;
+        case "total": r.total = f[0] || ""; break;
+        case "url": r.url = f[0] || ""; break;
+        }
+    }
+    if (r.title === "Divine Orb") for (const p of r.prices) p.divine_orb = true;
+    return r;
+}
+
+// ---------------------------------------------------------------- formatting (ui.cpp)
+
+const fmt = (v, d) => v.toFixed(d);
+function thousands(digits) {
+    if (!/^\d+$/.test(digits)) return digits;
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+const amountText = v => (v < 10 ? fmt(v, 1) : thousands(fmt(v, 0)));
+const chaosText = v => amountText(v) + SMALL_SUFFIX;
+const capitalized = s => (s && s[0] >= "a" && s[0] <= "z" ? s[0].toUpperCase() + s.slice(1) : s);
+const joined = parts => parts.filter(p => p).join(" · ");
+const thin = listed => listed !== "" && parseInt(listed, 10) < 5;
+const inDivines = p => p.divine >= 1.0 && !p.divine_orb;
+const priceIcon = p => (inDivines(p) ? "divine" : SMALL_ID);
+
+function fillWeek(r, p) {
+    const w = p.week;
+    if (!w) return;
+    const known = w.data.filter(d => d !== null).length;
+    const start = 1 + w.change / 100;
+    if (known < 3 || start <= 0) return;
+    const divine = inDivines(p);
+    const now = divine ? p.divine : p.chaos;
+    const unit = divine ? " div" : SMALL_SUFFIX;
+    let lo = 0, hi = 0, first = true;
+    const pts = [], labels = [];
+    const n = w.data.length;
+    w.data.forEach((d, i) => {
+        const ago = n - 1 - i;
+        const day = ago === 0 ? "today" : ago === 1 ? "yesterday" : ago + " days ago";
+        if (d === null) { pts.push(null); labels.push(day + " · no listings"); return; }
+        const v = now * (1 + d / 100) / start;
+        lo = first ? v : Math.min(lo, v); hi = first ? v : Math.max(hi, v); first = false;
+        pts.push(d);
+        labels.push(day + " · " + amountText(v) + unit);
+    });
+    r.week = pts;
+    r.week_labels = labels;
+    r.week_up = w.change >= 0;
+    r.week_change = (r.week_up ? "▲ " : "▼ ") + fmt(Math.abs(w.change), 0) + "%";
+    r.week_days = known < 7 ? known + " of 7 days" : "7 days";
+    r.week_dashed = known < 7 || thin(p.listings);
+    r.week_foot = "low " + amountText(lo) + " · high " + amountText(hi) + unit;
+}
+
+function placeWeeks(rows, n) {
+    const one = n === 1 || (n === 2 && rows[1].label.startsWith("Stack of"));
+    if (one) { if (rows[n - 1].week) rows[n - 1].week_big = true; return; }
+    for (let i = 0; i < n; i++) {
+        const r = rows[i];
+        if (!r.week) continue;
+        r.week_mini = true;
+        r.week_after = joined([" 7d", r.week_days === "7 days" ? "" : r.week_days, r.meta]);
+    }
+}
+
+function ninjaRow(p) {
+    const r = { label: p.label === "" ? "poe.ninja" : capitalized(p.label), meta: "", tag: "", main: "", sub: "",
+                icon: "", note: "", pick: -1 };
+    const divine = inDivines(p);
+    const amount = amountText(divine ? p.divine : p.chaos);
+    const id = priceIcon(p);
+    if (icons.has(id)) { r.main = amount; r.icon = id; }
+    else { r.main = amount + (divine ? " div" : SMALL_SUFFIX); wantIcon(id); }
+    if (divine) r.sub = chaosText(p.chaos);
+    fillWeek(r, p);
+    return r;
+}
+
+// ---------------------------------------------------------------- icons
+
+const icons = new Map();      // id or URL -> data URL
+const iconWanted = new Set();
+function wantIcon(id) {
+    if (!id || icons.has(id) || iconWanted.has(id)) return;
+    iconWanted.add(id);
+    request("ICON\n" + id).then(text => {
+        const m = /png[\t ]+(\S+)/.exec(text);
+        if (m) { icons.set(id, "data:image/png;base64," + m[1]); render(); }
+    }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- state
+
+let S = null;   // { item, reply, stale, searching, error, base_only, ... }
+
+function fromReply(item, reply, keep) {
+    const s = {
+        item, reply, stale: false, searching: false, error: "",
+        base_only: reply.options.base_only === "1",
+        corrupted: reply.options.corrupted || "any",
+        status: reply.options.status || "instant",
+        preset: reply.options.preset || "normal",
+        six_link: reply.options.six_link === "1",
+        unid: reply.options.unidentified === "1",
+        orbs_only: reply.options.orbs_only === "1",
+        filters: reply.filters.map(f => Object.assign({}, f)),
+    };
+    if (keep) s.searching = false;
+    return s;
+}
+
+window.pc = {
+    // A new check: the item copied from the game and the daemon's PRICE reply.
+    show(item, replyText) {
+        S = fromReply(item, parseReply(replyText));
+        locked = false;
+        render();
+    },
+    status(text, isError) {
+        S = { item: "", reply: { status: "message", message: text, title: "", prices: [], filters: [], options: {},
+                                 listings: [] }, statusOnly: true, error: isError ? text : "" };
+        render();
+    },
+    reply(id, ok, text) {
+        const p = pending.get(id);
+        if (!p) return;
+        pending.delete(id);
+        ok ? p.resolve(text) : p.reject(new Error(text));
+    },
+    setMaxHeight(h) { maxHeight = h; render(); },
+    setLocked(v) { locked = v; const el = document.querySelector(".hint"); if (el) el.textContent = hintText(); },
+};
+let locked = false;
+const hintText = () => (locked ? "Click \u00d7 or in the game to close" : "Move away to close");
+let maxHeight = 0;
+
+// ---------------------------------------------------------------- actions
+
+function tradeBody() {
+    const enabled = S.filters.filter(f => f.enabled).map(f => f.index + ":" + f.min + ":" + f.max).join(",");
+    return [enabled, S.base_only || S.preset === "base" ? "base" : "category", S.corrupted, S.preset, S.status,
+            S.six_link ? "6" : "any", S.unid ? "unid" : "any", S.orbs_only ? "orbs" : "any"].join("\n") + "\n" + S.item;
+}
+
+function search() {
+    if (S.searching) return;
+    S.searching = true; S.error = ""; render();
+    const sent = S;
+    request("TRADE\n" + tradeBody()).then(text => {
+        if (S !== sent) return;
+        const reply = parseReply(text);
+        if (reply.status !== "trade") {
+            S.searching = false; S.error = reply.message || reply.status; render(); return;
+        }
+        S = fromReply(sent.item, reply);
+        render();
+    }).catch(e => { if (S === sent) { S.searching = false; S.error = String(e.message || e); render(); } });
+}
+
+function openTrade() { request("TRADEOPEN\n" + tradeBody()).catch(() => {}); }
+
+function changed() { if (S.reply.searched) S.stale = true; render(); }
+
+function prepare(preset) {
+    const sent = S;
+    request("PREPARE\n" + preset + "\n" + S.item).then(text => {
+        if (S !== sent) return;
+        const reply = parseReply(text);
+        if (reply.status === "trade") { S = fromReply(sent.item, reply); S.preset = preset; render(); }
+    }).catch(() => {});
+}
+
+const actions = {
+    close: () => post({ type: "close" }),
+    search, open_trade: openTrade,
+    toggle_filter(i) { const f = S.filters.find(f => f.index === i); f.enabled = !f.enabled; changed(); },
+    toggle_base() { if (S.preset === "base") return; S.base_only = !S.base_only; changed(); },
+    toggle_preset() { prepare(S.preset === "base" ? "normal" : "base"); },
+    toggle_six_link() { S.six_link = !S.six_link; changed(); },
+    toggle_unidentified() { S.unid = !S.unid; changed(); },
+    toggle_corrupted() {
+        S.corrupted = S.corrupted !== "any" ? "any" : S.reply.options.item_corrupted === "1" ? "yes" : "no";
+        changed();
+    },
+    toggle_orbs_only() { S.orbs_only = !S.orbs_only; S.stale = false; search(); },
+};
+
+// A filter's bound, nudged a step by the wheel (no keyboard: the game keeps it).
+function nudge(index, field, dir) {
+    const f = S.filters.find(f => f.index === index);
+    const cur = field === 0 ? f.min : f.max;
+    const base = cur !== "" ? parseFloat(cur) : field === 1 ? parseFloat(f.min || f.lo) : f.lo;
+    let v = base + dir * f.step;
+    if (field === 0 && f.max !== "") v = Math.min(v, parseFloat(f.max));
+    if (field === 1 && f.min !== "" && v < parseFloat(f.min)) { f.max = ""; changed(); return; }
+    v = Math.max(0, v);
+    const s = stepText(v, f.step);
+    if (field === 0) f.min = s; else f.max = s;
+    f.enabled = true;
+    changed();
+}
+const stepText = (v, step) => (step < 1 ? String(Math.round(v / step) * step).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : String(Math.round(v)));
+
+// ---------------------------------------------------------------- rendering
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cls = (...c) => c.filter(x => x).join(" ");
+const iconImg = (id, klass) => (icons.has(id) ? `<img class="${klass}" src="${icons.get(id)}">` : "");
+
+function sparkline(klass, pts, labels, dashed, baseline) {
+    return `<sparkline class="${klass}" data-points="${esc(JSON.stringify(pts))}" data-labels="${esc(JSON.stringify(labels))}"`
+         + ` data-dashed="${dashed ? 1 : ""}" data-baseline="${baseline ? 1 : ""}"></sparkline>`;
+}
+
+function priceRowsHtml(rows) {
+    return rows.map(r => {
+        let h = `<div class="${cls("price-row week-scope", r.answer && "answer", r.rule && "rule", r.stale && "stale",
+                                    r.week_mini && "week-row")}">`;
+        h += `<div class="pr-text"><div class="pr-label">${esc(r.label)}</div>`;
+        if (r.meta || r.tag || r.week_mini) {
+            h += `<div class="pr-meta">`;
+            if (!r.week_mini) h += `<div class="pr-meta-text week-normal">${esc(r.meta)}</div>`;
+            else h += `<div class="pr-meta-text week-normal"><span class="${r.week_up ? "week-change up" : "week-change down"}">${esc(r.week_change)}</span>${esc(r.week_after)}</div>`;
+            h += `<div class="pr-meta-text week-reading"></div>`;
+            if (r.tag) h += `<div class="tag">${esc(r.tag)}</div>`;
+            h += `</div>`;
+        }
+        h += `</div>`;
+        if (r.week_mini) h += sparkline("spark-mini", r.week, r.week_labels, r.week_dashed, false);
+        if (r.main) {
+            h += `<div class="pr-value"><div class="pr-amount">${esc(r.main)}</div>`;
+            if (r.icon) h += `<div class="pr-icon-box">${iconImg(r.icon, "pr-icon")}</div>`;
+            if (r.sub) h += `<div class="pr-sub">· ${esc(r.sub)}</div>`;
+            h += `</div>`;
+        } else h += `<div class="pr-note">${esc(r.note)}</div>`;
+        h += `</div>`;
+        if (r.week_big) {
+            h += `<div class="${cls("trend", r.stale && "stale")}"><div class="trend-chart week-scope">`
+               + sparkline("spark-big", r.week, r.week_labels, r.week_dashed, true)
+               + `<div class="trend-foot week-normal">${esc(r.week_foot)}</div><div class="trend-foot week-reading"></div></div>`
+               + `<div class="trend-side"><div class="${r.week_up ? "trend-badge up" : "trend-badge down"}">${esc(r.week_change)}</div>`
+               + `<div class="trend-days">${esc(r.week_days)}</div></div></div>`;
+        }
+        return h;
+    }).join("");
+}
+
+function headHtml(rep) {
+    const rarity = rarityOf(S.item);
+    const lines = S.item.split("\n");
+    // The item's name and base, as in the game's tooltip (rarity line, then name, then base).
+    const ri = lines.findIndex(l => l.startsWith("Rarity:"));
+    let name = "", base = rep.title || "";
+    if (ri >= 0) {
+        const n1 = (lines[ri + 1] || "").trim(), n2 = (lines[ri + 2] || "").trim();
+        if (n2 && n2 !== "--------" && (rarity === "rare" || rarity === "unique")) { name = n1; base = n2; }
+        else base = n1 || base;
+    }
+    let h = `<div id="head"><div id="close" data-act="close">×</div>`;
+    if (name) h += `<div class="${cls("title", rarity)}">${esc(name)}</div>`;
+    h += `<div class="${cls(name ? "base" : "title", rarity)}">${esc(base)}</div>`;
+    // "Rare · Boots · ilvl 82", but just "Stackable Currency" (ui.cpp).
+    const klass = (/^Item Class: (.+)$/m.exec(S.item) || [])[1] || "";
+    const rar = (/^Rarity: (.+)$/m.exec(S.item) || [])[1] || "";
+    const ilvl = (/^Item Level: (\d+)/m.exec(S.item) || [])[1] || "";
+    let sub = rep.subtitle || (!rar || klass.includes(rar) ? klass : rar + " · " + klass);
+    if (ilvl && !rep.subtitle) sub += " · ilvl " + ilvl;
+    if (sub) h += `<div class="subtitle">${esc(sub)}</div>`;
+    return h + `</div>`;
+}
+
+function rarityOf(item) {
+    const m = /^Rarity: (\w+)/m.exec(item || "");
+    if (!m) return "";
+    const r = m[1].toLowerCase();
+    if (/^Item Class: (Skill Gems|Support Gems|Uncut)/m.test(item) || r === "gem") return "gem";
+    return ["normal", "magic", "rare", "unique", "currency"].includes(r) ? r : "currency";
+}
+
+function render() {
+    const panel = document.getElementById("panel");
+    if (!S) { panel.innerHTML = ""; return; }
+    if (S.statusOnly) {
+        panel.innerHTML = `<div id="head"><div id="close" data-act="close">×</div><div class="title currency">Price check</div></div>`
+                        + `<div class="${cls("status", S.error && "error")}">${esc(S.reply.message)}</div>`;
+        return afterRender();
+    }
+    const rep = S.reply;
+    let h = headHtml(rep) + `<div id="scroll">`;
+
+    if (rep.status === "ok") {
+        const rows = rep.prices.map(ninjaRow);
+        rows.forEach((r, i) => {
+            if (rep.prices[i].unique) r.pick = i;
+            r.answer = rows.length === 1 || r.label.startsWith("Stack of");
+            r.rule = r.answer && i > 0;
+        });
+        if (rows.length) placeWeeks(rows, rows.length);
+        const listed = rep.prices.length ? rep.prices[0].listings : "";
+        const named = rows.some(r => r.label === "poe.ninja");
+        const foot = joined([listed ? thousands(listed) + " listed" : "", named ? "" : "poe.ninja", rep.league,
+                             rep.age >= 0 ? rep.age + " min ago" : ""]);
+        h += `<div class="price-card alone">${priceRowsHtml(rows)}`;
+        if (foot) h += `<div class="pr-meta pr-foot"><div class="pr-meta-text">${esc(foot)}</div>${thin(listed) ? `<div class="tag">thin</div>` : ""}</div>`;
+        h += `</div>`;
+    } else if (rep.status === "trade") {
+        h += tradeHtml(rep);
+    } else {
+        const msg = rep.message || ({ not_found: "No price found for this item.", unsupported: "This item can't be priced.",
+                                      loading: "Prices are still loading…", error: "Error" }[rep.status] || rep.status);
+        h += `<div class="${cls("status", rep.status === "error" && "error")}">${esc(msg)}</div>`;
+    }
+    h += `</div><div class="hint">${hintText()}</div>`;
+    panel.innerHTML = h;
+    afterRender();
+}
+
+function tradeHtml(rep) {
+    let h = "";
+    // poe.ninja (a unique's) above the trade estimate.
+    const rows = rep.prices.map(ninjaRow);
+    if (rows.length) {
+        const listed = rep.prices[0].listings;
+        const last = rows[rows.length - 1];
+        last.meta = joined([listed ? thousands(listed) + " listed" : "", rows[0].label === "poe.ninja" ? "" : "poe.ninja",
+                            rarityOf(S.item) === "unique" ? "rolls not counted" : ""]);
+        if (thin(listed)) last.tag = "thin";
+        placeWeeks(rows, rows.length);
+    }
+    const trade = { label: "Trade", answer: true, rule: rows.length > 0, main: "", sub: "", icon: "", meta: "", tag: "", note: "" };
+    const nListed = rep.listings.reduce((a, l) => a + l.count, 0);
+    if (rep.summary && !S.searching) {
+        const s = rep.summary;
+        const amount = (s.capped ? "≤ " : "") + s.amount;
+        if (icons.has(s.currency_id)) { trade.main = amount; trade.icon = s.currency_id; }
+        else { trade.main = amount + " " + s.currency; wantIcon(s.currency_id); }
+        if (s.chaos >= 0.1 && s.currency !== SMALL_NAME) trade.sub = chaosText(s.chaos);
+        let range = s.range;
+        const suffix = " " + s.currency;
+        if (range.length > suffix.length && range.endsWith(suffix)) range = range.slice(0, -suffix.length);
+        trade.meta = nListed + " of " + thousands(rep.total) + " · " + range;
+        trade.stale = S.stale;
+    } else {
+        trade.note = S.searching ? "Searching…" : !rep.searched ? "Search to price this item"
+                   : rep.listings.length === 0 ? "No listings" : "No estimate";
+    }
+    rows.push(trade);
+    h += `<div class="price-card">${priceRowsHtml(rows)}</div>`;
+
+    // Options
+    const o = rep.options;
+    h += `<div class="options">`;
+    if (o.base && o.base.category) {
+        const baseOn = S.base_only || S.preset === "base";
+        h += `<div class="${cls("base-toggle", baseOn ? "on" : "off", S.preset === "base" && "locked")}" data-act="toggle_base">${esc(o.base.type)}</div>`;
+    }
+    if (o.base_preset === "1") h += `<div class="${cls("toggle-chip preset", S.preset === "base" && "on")}" data-act="toggle_preset">Base item</div>`;
+    if ("six_link" in o) h += `<div class="${cls("toggle-chip links", S.six_link && "on")}" data-act="toggle_six_link">6-link</div>`;
+    if ("unidentified" in o) h += `<div class="${cls("toggle-chip unid", S.unid && "on")}" data-act="toggle_unidentified">Unidentified</div>`;
+    const ic = o.item_corrupted === "1";
+    h += `<div class="${cls("toggle-chip corr", ic ? "yes" : "no", S.corrupted !== "any" && "on")}" data-act="toggle_corrupted">${ic ? "Corrupted" : "Uncorrupted"}</div>`;
+    h += `</div>`;
+
+    // Filters, grouped as in the panel.
+    const has = sec => S.filters.some(f => f.section === sec);
+    const top = S.preset === "base" ? "Base item" : has("weapon") ? "Weapon" : has("armour") ? "Armour" : has("map") ? "Waystone"
+              : has("gem") ? "Gem" : "Item";
+    const groups = [[top, []], ["Enchant", []], ["Implicit", []], ["Totals", []], ["Mods", []]];
+    for (const f of S.filters) {
+        const sec = f.section;
+        const g = sec === "enchant" ? 1 : ["implicit", "exarch", "eater", "corruption"].includes(sec) ? 2 : sec === "total" ? 3
+                : ["mod", "fractured", "crafted", "veiled", "desecrated"].includes(sec) ? 4 : 0;
+        groups[g][1].push(f);
+    }
+    const rank = f => ({ exarch: 1, eater: 2, corruption: 3 }[f.section] || 0);
+    groups[2][1].sort((a, b) => rank(a) - rank(b));
+    h += `<div class="filters">`;
+    for (const [label, fs] of groups) {
+        if (!fs.length) continue;
+        h += `<div><div class="section-label">${esc(label)}</div>`;
+        for (const f of fs) h += filterHtml(f);
+        h += `</div>`;
+    }
+    h += `</div>`;
+
+    // Results
+    h += `<div class="results">`;
+    if (S.error) h += `<div class="error">${esc(S.error)}</div>`;
+    if (!rep.searched) {
+        h += `<div class="actions"><div class="button" data-act="search">${S.searching ? "Searching…" : "Search"}</div>`
+           + `<div class="button secondary" data-act="open_trade">Open on trade site</div></div>`;
+    } else {
+        if (S.stale) h += `<div class="stale-note">Filters changed. Search again to update.</div>`;
+        h += listingsHtml(rep);
+        h += `<div class="actions"><div class="${S.stale ? "button" : "button secondary"}" data-act="search">${S.searching ? "Searching…" : "Search again"}</div>`
+           + `<div class="button secondary" data-act="open_trade">Open on trade site</div></div>`;
+    }
+    return h + `</div>`;
+}
+
+function filterHtml(f) {
+    const hasSlider = f.draw_slider && f.hi > f.lo && f.min !== "";
+    const pct = v => Math.max(0, Math.min(100, (v - f.lo) / (f.hi - f.lo) * 100));
+    const split = f.min !== "";
+    const tier = f.tier > 0 ? "T" + f.tier : "";
+    let h = `<div class="${cls("filter", "sec-" + f.section, f.enabled ? "on" : "off")}">`;
+    h += `<div class="filter-main" data-act="toggle_filter" data-i="${f.index}">`;
+    h += `<div class="mod-cell"><div class="mod">${esc(f.label)}</div><div class="mod-full">${esc(f.label)}</div></div>`;
+    h += `<div class="${cls("tier", tier)}">${tier}</div>`;
+    if (split) {
+        h += `<div class="bounds">`
+           + `<div class="bound" data-wheel="0" data-i="${f.index}">${f.max_roll ? `<span class="star">★</span>` : ""}${esc(f.min)}</div>`
+           + `<div class="bound-gap"></div>`
+           + `<div class="${cls("bound", f.max === "" && "no-max")}" data-wheel="1" data-i="${f.index}">${esc(f.max === "" ? "max" : f.max)}</div>`
+           + `</div>`;
+    } else {
+        h += `<div class="min">${f.max !== "" ? "≤ " + esc(f.max) : ""}</div>`;
+    }
+    h += `</div>`;
+    if (hasSlider) {
+        const minP = pct(parseFloat(f.min)), hasMax = f.max !== "", maxP = hasMax ? pct(parseFloat(f.max)) : 100;
+        h += `<div class="slider-row"><div class="range" data-range="${f.index}"><div class="range-inner">`
+           + `<div class="range-track"></div>`
+           + `<div class="range-fill" style="left:${minP}%;width:${maxP - minP}%"></div>`
+           + (f.roll !== "" ? `<div class="range-roll" style="left:${pct(parseFloat(f.roll))}%"></div>` : "")
+           + `<div class="range-handle" style="left:${minP}%"></div>`
+           + (hasMax ? `<div class="range-handle" style="left:${maxP}%"></div>` : "")
+           + `</div></div></div>`;
+    }
+    return h + `</div>`;
+}
+
+function listingsHtml(rep) {
+    const valueOf = (l, i) => l.values[i] || "";
+    const varies = get => {
+        const seen = new Set(rep.listings.map(get).filter(v => v !== ""));
+        return seen.size > 1 || (seen.size === 1 && rep.listings.length === 1);
+    };
+    const cols = [];
+    let more = 0;
+    for (const f of S.filters) {
+        if (f.section === "gem" || !varies(l => valueOf(l, f.index))) continue;
+        if (cols.length < 3) cols.push(f); else more++;
+    }
+    const rows = rep.listings.map(l => listingModel(l, cols));
+    const gemVar = k => {
+        const seen = new Set(rows.map(r => r[k]).filter(v => v));
+        return seen.size > 1 || (seen.size === 1 && rows.length === 1);
+    };
+    const gemLevel = gemVar("gem_level"), gemQuality = gemVar("gem_quality");
+
+    let h = `<div class="${S.stale ? "listings stale" : "listings"}">`;
+    if (rows.length || S.orbs_only) {
+        h += `<div class="list-head"><div class="amount"><div class="price-head" data-act="toggle_orbs_only"><div>Price</div>`;
+        if (S.orbs_only) { wantIcon(SMALL_ID); wantIcon("divine"); h += iconImg(SMALL_ID, "head-icon") + iconImg("divine", "head-icon"); }
+        h += `<div class="col-full">${S.orbs_only ? "Only exalted and divine · click for any currency" : "Any currency · click for exalted and divine only"}</div></div></div>`;
+        if (gemLevel) h += `<div class="col gem">Level</div>`;
+        if (gemQuality) h += `<div class="col gem">Quality</div>`;
+        for (const c of cols) h += `<div class="col head-col"><div class="col-name">${esc(c.column || c.label)}</div><div class="col-full">${esc(c.label)}</div></div>`;
+        h += `<div class="count-cell">${more ? "+" + more : ""}</div><div class="age">Listed</div></div>`;
+    }
+    for (const u of rows) {
+        h += `<div class="listing"><div class="amount"><div class="amount-value">${esc(u.price)}</div>`
+           + (u.icon ? iconImg(u.icon, "cur-icon") : "")
+           + (u.sub ? `<div class="amount-sub">· ${esc(u.sub)}</div>` : "") + `</div>`;
+        if (gemLevel) h += `<div class="col gem">${esc(u.gem_level)}</div>`;
+        if (gemQuality) h += `<div class="col gem">${esc(u.gem_quality)}</div>`;
+        for (const v of u.cols) h += `<div class="col value">${esc(v)}</div>`;
+        h += `<div class="count-cell">${u.count ? `<div class="count">${esc(u.count)}</div>` : ""}</div>`;
+        h += `<div class="${cls("age", u.old && "old")}">${esc(u.age)}</div>`;
+        if (u.has_preview) h += previewHtml(u);
+        h += `</div>`;
+    }
+    if (!rows.length) h += `<div class="empty">No listings. Turn off a filter to widen the search.</div>`;
+    return h + `</div>`;
+}
+
+function listingModel(l, cols) {
+    const u = { price: l.amount, icon: "", sub: "", age: l.age, count: l.count > 1 ? "×" + l.count : "",
+                gem_level: "", gem_quality: "", cols: [], old: false, lines: [], meta: "", name: "", base: "",
+                rarity: "", item_icon: "", icon_w: 0, icon_h: 0 };
+    if (icons.has(l.currency_id)) u.icon = l.currency_id;
+    else { u.price += " " + l.currency; wantIcon(l.currency_id); }
+    if (l.chaos >= 0.1 && l.currency !== SMALL_NAME) u.sub = chaosText(l.chaos);
+    for (const p of l.preview) {
+        if (p.kind !== "gem") continue;
+        const m = /Level (\d+)/.exec(p.text); if (m) u.gem_level = m[1];
+        const q = /(\d+%)/.exec(p.text); if (q) u.gem_quality = q[1];
+    }
+    for (const f of cols) u.cols.push(l.values[f.index] || "–");
+    const age = parseInt(l.age, 10), unit = (/[^\d]/.exec(l.age) || [""])[0];
+    u.old = unit === "d" || (unit === "h" && age >= 24);
+    // fill_preview
+    let ilvl = "", dps = "", sockets = "", before = false;
+    for (const p of l.preview) {
+        const k = p.kind;
+        if (k === "rarity") u.rarity = p.text;
+        else if (k === "name") u.name = p.text;
+        else if (k === "base") u.base = p.text;
+        else if (k === "ilvl" && u.rarity !== "gem") ilvl = "Item level " + p.text;
+        else if (k === "gem") ilvl = p.text;
+        else if (k === "dps") dps = p.text;
+        else if (k === "sockets") sockets = p.text;
+        else if (k === "quality") { u.lines.push({ kind: k, text: p.text, tier: "" }); u.lines.push({ kind: "divider", text: "", tier: "" }); }
+        else if (k === "icon") { u.item_icon = p.text; wantIcon(p.text); }
+        else if (k === "cells") {
+            const [w, hh] = p.text.split(" ").map(x => parseInt(x, 10) || 1);
+            u.icon_w = PREVIEW_CELL * Math.min(Math.max(w, 1), 4) * 0.7;
+            u.icon_h = PREVIEW_CELL * Math.min(Math.max(hh, 1), 6) * 0.7;
+        } else {
+            const topk = k === "enchant" || k === "implicit";
+            if (topk) before = true;
+            else if (before) { u.lines.push({ kind: "divider", text: "", tier: "" }); before = false; }
+            u.lines.push({ kind: k, text: p.text, tier: p.tier > 0 ? "T" + p.tier : "" });
+        }
+    }
+    u.meta = [ilvl, sockets, dps].filter(x => x).join(" · ");
+    u.has_preview = u.base !== "";
+    u.more = l.count > 1 ? "+ " + (l.count - 1) + " more at this price" : "";
+    return u;
+}
+
+function previewHtml(u) {
+    let h = `<div class="preview">`;
+    if (u.item_icon && icons.has(u.item_icon))
+        h += `<div class="pv-art" style="width:${u.icon_w}px;height:${u.icon_h}px"><img src="${icons.get(u.item_icon)}" style="width:${u.icon_w}px;height:${u.icon_h}px"></div>`;
+    if (u.name) h += `<div class="${cls("pv-name", u.rarity)}">${esc(u.name)}</div>`;
+    h += `<div class="${cls("pv-name", u.rarity)}">${esc(u.base)}</div>`;
+    if (u.meta) h += `<div class="pv-meta">${esc(u.meta)}</div>`;
+    h += `<div class="pv-divider"></div>`;
+    for (const p of u.lines)
+        h += `<div class="${cls("pv-line", p.kind)}">${esc(p.text)}${p.tier ? `<span class="${cls("tier", p.tier)}"> [${p.tier}]</span>` : ""}</div>`;
+    if (u.more) h += `<div class="pv-more">${esc(u.more)}</div>`;
+    return h + `</div>`;
+}
+
+// ---------------------------------------------------------------- sparklines
+
+function drawSparklines() {
+    for (const el of document.querySelectorAll("sparkline")) {
+        const pts = JSON.parse(el.dataset.points), labels = JSON.parse(el.dataset.labels);
+        const w = el.clientWidth || 56, h = el.clientHeight || 20, pad = 2.5;
+        const known = pts.map((v, i) => [i, v]).filter(p => p[1] !== null);
+        if (known.length < 2) continue;
+        let lo = Math.min(...known.map(p => p[1])), hi = Math.max(...known.map(p => p[1]));
+        const baseline = el.dataset.baseline && lo <= 0 && hi >= 0;
+        if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+        const X = i => pad + (w - 2 * pad) * i / (pts.length - 1);
+        const Y = v => pad + (h - 2 * pad) * (1 - (v - lo) / (hi - lo));
+        const line = known.map(([i, v], k) => (k ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join(" ");
+        const dashed = !!el.dataset.dashed;
+        const [li, lv] = known[known.length - 1];
+        let svg = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">`;
+        if (!dashed) svg += `<path d="${line} L${X(li).toFixed(1)} ${h} L${X(known[0][0]).toFixed(1)} ${h} Z" fill="currentColor" fill-opacity="0.12"/>`;
+        if (baseline) svg += `<line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" stroke-opacity="0.3" stroke-dasharray="3 3" stroke-width="1"/>`;
+        svg += `<path d="${line}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`
+             + (dashed ? ` stroke-dasharray="3 2.5" stroke-opacity="0.6"` : "") + `/>`;
+        svg += `<circle cx="${X(li)}" cy="${Y(lv)}" r="2.2" fill="currentColor"/>`;
+        svg += `<circle class="mark" r="2.6" fill="#f3f4f6" style="display:none"/></svg>`;
+        el.innerHTML = svg;
+        const scope = el.closest(".week-scope");
+        const reading = scope && scope.querySelector(".week-reading");
+        const mark = el.querySelector(".mark");
+        el.onmousemove = e => {
+            const rect = el.getBoundingClientRect();
+            const i = Math.round((e.clientX - rect.left - pad) / (w - 2 * pad) * (pts.length - 1));
+            const k = Math.max(0, Math.min(pts.length - 1, i));
+            if (scope && reading) { scope.classList.add("reading"); reading.textContent = labels[k] || ""; }
+            if (pts[k] !== null) { mark.setAttribute("cx", X(k)); mark.setAttribute("cy", Y(pts[k])); mark.style.display = ""; }
+            else mark.style.display = "none";
+        };
+        el.onmouseleave = () => { if (scope) scope.classList.remove("reading"); mark.style.display = "none"; };
+    }
+}
+
+// ---------------------------------------------------------------- events
+
+function afterRender() {
+    drawSparklines();
+    const scroll = document.getElementById("scroll");
+    if (scroll) {
+        scroll.style.maxHeight = "";
+        if (maxHeight > 0) {
+            const over = document.documentElement.scrollHeight - maxHeight;
+            if (over > 0) scroll.style.maxHeight = Math.max(80, scroll.scrollHeight - over) + "px";
+        }
+    }
+    requestAnimationFrame(() => post({ type: "size", w: document.body.offsetWidth, h: document.documentElement.scrollHeight }));
+}
+
+document.addEventListener("click", e => {
+    const el = e.target.closest("[data-act]");
+    if (!el || !S) return;
+    const a = actions[el.dataset.act];
+    if (a) a(el.dataset.i !== undefined ? parseInt(el.dataset.i, 10) : undefined);
+});
+
+document.addEventListener("wheel", e => {
+    const el = e.target.closest("[data-wheel]");
+    if (!el || !S) return;
+    e.preventDefault();
+    nudge(parseInt(el.dataset.i, 10), parseInt(el.dataset.wheel, 10), e.deltaY < 0 ? 1 : -1);
+}, { passive: false });
+
+// Slider: drag the nearest handle.
+let drag = null;
+document.addEventListener("mousedown", e => {
+    const el = e.target.closest("[data-range]");
+    if (!el || !S) return;
+    const f = S.filters.find(f => f.index === parseInt(el.dataset.range, 10));
+    const inner = el.querySelector(".range-inner").getBoundingClientRect();
+    const at = x => Math.max(0, Math.min(1, (x - inner.left) / inner.width));
+    const valueAt = x => f.lo + at(x) * (f.hi - f.lo);
+    const v0 = valueAt(e.clientX);
+    const field = f.max !== "" && Math.abs(v0 - parseFloat(f.max)) < Math.abs(v0 - parseFloat(f.min)) ? 1 : 0;
+    drag = { f, field, valueAt };
+    setFromDrag(e.clientX);
+    e.preventDefault();
+});
+document.addEventListener("mousemove", e => { if (drag) setFromDrag(e.clientX); });
+document.addEventListener("mouseup", () => { drag = null; });
+function setFromDrag(x) {
+    const { f, field, valueAt } = drag;
+    let v = valueAt(x);
+    if (field === 0 && f.max !== "") v = Math.min(v, parseFloat(f.max));
+    if (field === 1) v = Math.max(v, parseFloat(f.min));
+    const s = stepText(v, f.step);
+    if ((field === 0 ? f.min : f.max) === s) return;
+    if (field === 0) f.min = s; else f.max = s;
+    f.enabled = true;
+    changed();
+}
+
+document.addEventListener("mousedown", () => post({ type: "lock" }), true);
+document.addEventListener("mouseenter", () => post({ type: "enter" }));
+document.addEventListener("mouseleave", () => post({ type: "leave" }));
+post({ type: "ready", dpr: window.devicePixelRatio, iw: window.innerWidth });

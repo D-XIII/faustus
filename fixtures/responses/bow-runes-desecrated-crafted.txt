@@ -1,0 +1,25 @@
+status	trade
+title	Oblivion Branch
+filter	0	1	Physical DPS 522	469	261	653	1	0	weapon			522	pDPS	1	
+filter	1	0	Elemental DPS 88	79	44	110	1	0	weapon			88	eDPS	1	
+filter	2	0	Attacks per second 1.27	1.14	0.63	1.59	0.01	0	weapon			1.27	APS	1	
+filter	3	0	Critical hit chance 8.45%	7.6	4.22	10.57	0.01	0	weapon			8.45	Crit	1	
+filter	4	0	Rune sockets 3	3			1	0	base			3	Sockets	0	
+filter	5	0	38% increased Physical Damage	34	19	48	1	0	enchant			38	Phys dmg	0	
+filter	6	0	50% reduced Projectile Range				1	0	implicit			-50	Projectile Range	1	
+filter	7	0	151% increased Physical Damage	135	135	154	1	0	mod		3	151	Phys dmg	1	
+filter	8	0	Adds 21 to 39 Physical Damage	27	22	33	1	0	mod		3	30	Phys dmg	1	
+filter	9	0	Adds 47 to 92 Fire Damage	62.55	60.5	78	0.01	0	mod		3	69.5	Fire dmg	1	
+filter	10	0	15% increased Attack Speed	14	14	16	1	0	mod		2	15	Atk speed	1	
+filter	11	0	Leeches 9.6% of Physical Damage as Life	9	9	9.9	0.01	0	mod		1	9.6	Leeches Phys dmg as Life	1	
+filter	12	0	+3.45% to Critical Hit Chance	3.11	3.11	3.8	0.01	0	crafted		3	3.45	Critical Hit Chance	1	
+option	base	Obliterator Bow	Bow
+option	base_only	0
+option	corrupted	yes
+option	item_corrupted	1
+option	status	instant
+option	base_preset	0
+option	preset	normal
+option	orbs_only	1
+searched	0
+

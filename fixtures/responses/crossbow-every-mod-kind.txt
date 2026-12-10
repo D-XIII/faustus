@@ -1,0 +1,27 @@
+status	trade
+title	Storm Core
+filter	0	1	Physical DPS 288	259	144	360	1	0	weapon			288	pDPS	1	
+filter	1	0	Elemental DPS 267	240	133	334	1	0	weapon			267	eDPS	1	
+filter	2	0	Attacks per second 1.89	1.7	0.94	2.37	0.01	0	weapon			1.89	APS	1	
+filter	3	0	Critical hit chance 5.00%	4.5	2.5	6.25	0.01	0	weapon			5	Crit	1	
+filter	4	0	Rune sockets 2	2			1	0	base			2	Sockets	0	
+filter	5	0	Adds 10 to 273 Lightning Damage	127.35	120	158	0.01	0	fractured		2	141.5	Lightning dmg	1	
+filter	6	0	45% increased Elemental Damage with Attacks	40	22	57	1	0	enchant			45	Ele dmg Attacks	0	
+filter	7	0	18% increased Physical Damage	16	9	23	1	0	enchant			18	Phys dmg	0	
+filter	8	0	Gain 30 Mana per enemy killed	27	15	38	1	0	enchant			30	Gain Mana per enemy killed	0	
+filter	9	0	Loads an additional bolt				1	0	implicit				Loads additional bolt	1	
+filter	10	0	Adds 24 to 51 Physical Damage	33.75	31	47	0.01	0	mod		3	37.5	Phys dmg	1	
+filter	11	0	109% increased Elemental Damage with Attacks	100	100	119	1	0	mod		2	109	Ele dmg Attacks	1	
+filter	12	0	Leeches 7.59% of Physical Damage as Mana	7	7	7.9	0.01	0	mod		1	7.59	Leeches Phys dmg as Mana	1	
+filter	13	0	Gain 21 Mana per enemy killed	21	21	27	1	0	mod		3	21	Gain Mana per enemy killed	1	
+filter	14	0	18% increased Attack Speed	17	17	19	1	0	mod		1	18	Atk speed	1	
+option	base	Gemini Crossbow	Crossbow
+option	base_only	0
+option	corrupted	yes
+option	item_corrupted	1
+option	status	instant
+option	base_preset	0
+option	preset	normal
+option	orbs_only	1
+searched	0
+

@@ -1,0 +1,7 @@
+status	ok
+title	Divine Orb
+price	each	1158.00	1.0000			136.40;13.40,19.94,15.31,16.93,180.00,157.90,136.40	exchange:Currency:divine-orb
+price	stack of 3	3474.00	3.0000			136.40;13.40,19.94,15.31,16.93,180.00,157.90,136.40	exchange:Currency:divine-orb
+league	Standard
+age	3
+
