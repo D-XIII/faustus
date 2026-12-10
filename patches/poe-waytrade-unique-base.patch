@@ -1,0 +1,22 @@
+diff --git a/src/trade.rs b/src/trade.rs
+index bf943df..b07521b 100644
+--- a/src/trade.rs
++++ b/src/trade.rs
+@@ -3293,6 +3293,17 @@ fn search_body(
+     if let Some(t) = transfigured_type(item, data).or_else(|| warrant_type(item, data)) {
+         body["query"]["type"] = t;
+     }
++    // A unique whose base the trade site doesn't list (an older version of
++    // it, a renamed base): searched by name and type, it finds nothing.
++    // Search its name with the base the site lists for it instead.
++    if item.rarity == "Unique"
++        && let Some(name) = item.name.as_deref()
++    {
++        let listed: Vec<&NamedItem> = data.names.iter().filter(|n| n.name.as_deref() == Some(name)).collect();
++        if !listed.is_empty() && !listed.iter().any(|n| n.base == item.base) {
++            body["query"]["type"] = json!(listed[0].base);
++        }
++    }
+     (filters, chosen, body)
+ }
+ 
