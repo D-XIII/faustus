@@ -149,6 +149,79 @@ function placeWeeks(rows, n) {
     }
 }
 
+// The large graph's range (ui.cpp range_weeks/fill_history): the week, the
+// last 30 days, or the whole league, from the daemon's HISTORY, cycled by
+// clicking the change badge.
+const histories = new Map();   // history ref -> { values, counts }
+let weekRange = 0, historyLoading = "";
+const weekRanges = days => [0].concat(days > 30 ? [1] : [], days > 7 ? [2] : []);
+
+function fillHistory(r, p, h, days, league, quantity) {
+    const n = Math.min(days, h.values.length), from = h.values.length - n;
+    const divine = inDivines(p);
+    const per = (divine && p.chaos > 0 ? p.divine / p.chaos : 1) * quantity;
+    const unit = divine ? " div" : SMALL_SUFFIX;
+    const pts = [], labels = [];
+    let first = null, last = null, lo = null, hi = null, known = 0;
+    for (let i = from; i < h.values.length; i++) {
+        const ago = h.values.length - 1 - i;
+        const day = ago === 0 ? "today" : ago === 1 ? "yesterday" : ago + " days ago";
+        if (h.values[i] === null) { pts.push(null); labels.push(day + " · no listings"); continue; }
+        const v = h.values[i] * per;
+        pts.push(v);
+        let label = day + " · " + amountText(v) + unit;
+        if (h.counts[i]) label += " · " + thousands(fmt(h.counts[i], 0)) + " listed";
+        labels.push(label);
+        if (first === null) first = v;
+        last = v; known++;
+        lo = lo === null ? v : Math.min(lo, v); hi = hi === null ? v : Math.max(hi, v);
+    }
+    if (known < 2 || first <= 0) return;
+    const change = (last / first - 1) * 100;
+    r.week = pts; r.week_labels = labels;
+    r.week_up = change >= 0;
+    r.week_change = (r.week_up ? "▲ " : "▼ ") + fmt(Math.abs(change), 0) + "%";
+    r.week_foot = "low " + amountText(lo) + " · high " + amountText(hi) + unit;
+    r.week_dashed = thin(p.listings);
+    r.week_days = league ? "League · " + n + " days" : n + " days";
+}
+
+function rangeWeeks(rows, prices) {
+    rows.forEach((r, i) => {
+        if (!r.week_big || !r.history_ref || i >= prices.length) return;
+        const h = histories.get(r.history_ref);
+        r.week_cycles = !h || weekRanges(h.values.length).length > 1;
+        r.week_loading = !h && historyLoading === r.history_ref;
+        if (r.week_loading) r.week_days = "loading…";
+        let quantity = 1;
+        if (i > 0 && r.label.startsWith("Stack of") && prices[0].chaos > 0) quantity = prices[i].chaos / prices[0].chaos;
+        if (h && weekRange === 1) fillHistory(r, prices[i], h, 30, false, quantity);
+        if (h && weekRange === 2) fillHistory(r, prices[i], h, h.values.length, true, quantity);
+    });
+}
+
+function cycleWeekRange(ref) {
+    if (!ref) return;
+    const advance = () => {
+        const ranges = weekRanges(histories.get(ref).values.length);
+        weekRange = ranges[(ranges.indexOf(weekRange) + 1) % ranges.length];
+        render();
+    };
+    if (histories.has(ref)) return advance();
+    if (historyLoading) return;
+    historyLoading = ref; render();
+    request("HISTORY\n" + ref).then(text => {
+        historyLoading = "";
+        const values = [], counts = [];
+        for (const line of text.split("\n")) {
+            const [k, v] = line.split("\t");
+            if (k === "history") v.split(",").forEach(x => values.push(x === "" ? null : parseFloat(x)));
+            if (k === "counts") v.split(",").forEach(x => counts.push(x === "" ? 0 : parseFloat(x)));
+        }
+        if (values.length) { histories.set(ref, { values, counts }); advance(); } else render();
+    }).catch(() => { historyLoading = ""; render(); });
+}
+
 function ninjaRow(p) {
     const r = { label: p.label === "" ? "poe.ninja" : capitalized(p.label), meta: "", tag: "", main: "", sub: "",
                 icon: "", note: "", pick: -1 };
@@ -159,6 +232,7 @@ function ninjaRow(p) {
     else { r.main = amount + (divine ? " div" : SMALL_SUFFIX); wantIcon(id); }
     if (divine) r.sub = chaosText(p.chaos);
     fillWeek(r, p);
+    r.history_ref = p.history;
     return r;
 }
 
@@ -200,6 +274,7 @@ window.pc = {
     show(item, replyText) {
         S = fromReply(item, parseReply(replyText));
         locked = false;
+        weekRange = 0;
         render();
     },
     status(text, isError) {
@@ -278,6 +353,7 @@ const actions = {
         request("PRICE\n" + item).then(text => { window.pc.show(item, text); locked = true; window.pc.setLocked(true); })
             .catch(() => {});
     },
+    week_range(_i, el) { cycleWeekRange(el.dataset.ref); },
     toggle_orbs_only() { S.orbs_only = !S.orbs_only; S.stale = false; search(); },
 };
 
@@ -335,7 +411,7 @@ function priceRowsHtml(rows) {
             h += `<div class="${cls("trend", r.stale && "stale")}"><div class="trend-chart week-scope">`
                + sparkline("spark-big", r.week, r.week_labels, r.week_dashed, true)
                + `<div class="trend-foot week-normal">${esc(r.week_foot)}</div><div class="trend-foot week-reading"></div></div>`
-               + `<div class="trend-side"><div class="${r.week_up ? "trend-badge up" : "trend-badge down"}">${esc(r.week_change)}</div>`
+               + `<div class="${cls("trend-side", r.week_cycles && "cycles", r.week_loading && "loading")}" data-act="week_range" data-ref="${esc(r.history_ref || "")}"><div class="${r.week_up ? "trend-badge up" : "trend-badge down"}">${esc(r.week_change)}</div>`
                + `<div class="trend-days">${esc(r.week_days)}</div></div></div>`;
         }
         return h;
@@ -392,7 +468,7 @@ function render() {
             r.answer = rows.length === 1 || r.label.startsWith("Stack of");
             r.rule = r.answer && i > 0;
         });
-        if (rows.length) placeWeeks(rows, rows.length);
+        if (rows.length) { placeWeeks(rows, rows.length); rangeWeeks(rows, rep.prices); }
         const listed = rep.prices.length ? rep.prices[0].listings : "";
         const named = rows.some(r => r.label === "poe.ninja");
         const foot = joined([listed ? thousands(listed) + " listed" : "", named ? "" : "poe.ninja", rep.league,
@@ -423,6 +499,7 @@ function tradeHtml(rep) {
                             rarityOf(S.item) === "unique" ? "rolls not counted" : ""]);
         if (thin(listed)) last.tag = "thin";
         placeWeeks(rows, rows.length);
+        rangeWeeks(rows, rep.prices);
     }
     const trade = { label: "Trade", answer: true, rule: rows.length > 0, main: "", sub: "", icon: "", meta: "", tag: "", note: "" };
     const nListed = rep.listings.reduce((a, l) => a + l.count, 0);
@@ -689,7 +766,7 @@ document.addEventListener("click", e => {
     const el = e.target.closest("[data-act]");
     if (!el || !S) return;
     const a = actions[el.dataset.act];
-    if (a) a(el.dataset.i !== undefined ? parseInt(el.dataset.i, 10) : undefined);
+    if (a) a(el.dataset.i !== undefined ? parseInt(el.dataset.i, 10) : undefined, el);
 });
 
 document.addEventListener("wheel", e => {

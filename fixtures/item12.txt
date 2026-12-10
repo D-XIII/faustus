@@ -1,0 +1,18 @@
+Item Class: Life Flasks
+Rarity: Magic
+Concentrated Ultimate Life Flask of the Verdant
+--------
+Recovers 1527 (augmented) Life over 3 Seconds
+Consumes 10 of 75 Charges on use
+Currently has 75 Charges
+--------
+Requires: Level 60
+--------
+Item Level: 66
+--------
+{ Prefix Modifier "Concentrated" (Tier: 3) }
+66(66-70)% increased Amount Recovered
+{ Suffix Modifier "of the Verdant" (Tier: 2) }
+Gains 0.20 Charges per Second
+--------
+Right click to drink. Can only hold charges while in belt. Refill at Wells or by killing monsters.
