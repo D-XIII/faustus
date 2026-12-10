@@ -42,3 +42,19 @@ Variables : `POE_PRICECHECK_ANY_WINDOW=1` (pas de vérif de la fenêtre du jeu),
 
     google-chrome-stable --headless=new --allow-file-access-from-files \
       --window-size=372,1000 --screenshot=out.png "file://$PWD/test/test.html?f=bow-rare-elemental"
+
+## Licence et origines
+
+poe-pricecheck est distribué sous **GPL-3.0-or-later** (voir `LICENSE`), parce
+qu'il dérive de [Waytrade](https://github.com/Maselkov/poe-waytrade)
+(© Maselkov, GPL-3.0-or-later) :
+
+- `ui/theme.css` est converti de `assets/ui/theme.rcss` de Waytrade ;
+- `ui/app.js` reprend la structure de `price_check.rml`, `map_check.rml`,
+  `settings.rml` et la logique d'affichage de `src/ui.cpp` / `price_check.cpp` ;
+- `ui/gear.png` vient de `assets/ui/` ;
+- `fixtures/upstream/` sont les objets d'exemple de `daemon/fixtures/poe2/items`.
+
+Polices : Inter et Cinzel, sous SIL Open Font License (`ui/fonts/*-OFL.txt`).
+Le démon de prix (`poe-waytrade-daemon`) n'est pas inclus : c'est le programme de
+Waytrade, appelé tel quel.
