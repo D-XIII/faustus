@@ -14,11 +14,12 @@ Price check Path of Exile 2 pour i3/X11, avec le design et le moteur de prix de
 ## Utilisation
 
 - i3 lance `poe-pricecheck serve` au démarrage (processus résident).
-- En jeu : survoler un objet, **Ctrl+`** (`bindsym --release Ctrl+grave`).
+- En jeu : survoler un objet, **Ctrl+D** — saisi par l'outil seulement quand PoE est la
+  fenêtre active (`pricecheck/hotkey.py`, python-xlib), libre partout ailleurs.
   L'outil envoie Ctrl+Alt+C (copie détaillée PoE 2), lit le presse-papier puis le
   restaure, et ouvre le panneau à côté de la souris.
-- Le panneau se ferme quand la souris s'éloigne. Un clic dedans le verrouille :
-  il reste alors ouvert jusqu'au × ou à un clic dans le jeu.
+- Le panneau reste ouvert jusqu'au × ou à un clic dans le jeu (`POE_PRICECHECK_AUTOCLOSE=1` :
+  fermeture quand la souris s'éloigne, sauf après un clic dans le panneau).
 - Pas de clavier dans le panneau (le jeu garde le focus) : molette sur les
   valeurs min/max, curseurs à la souris.
 

@@ -32,7 +32,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gdk, GLib, Gtk, WebKit2  # noqa: E402
 
-from . import daemon  # noqa: E402
+from . import daemon, hotkey  # noqa: E402
 
 CONTROL = "\0poe-pricecheck"
 UI_DIR = os.environ.get("POE_PRICECHECK_UI", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui"))
@@ -223,6 +223,9 @@ class Panel:
         self.entered = False
         self.locked = False
         self.user_pos = None  # a new check puts it back in its usual place
+        # Stays open until × or a click in the game (POE_PRICECHECK_AUTOCLOSE=1:
+        # closes when the mouse moves away, like Waytrade's quick look).
+        self.locked = not os.environ.get("POE_PRICECHECK_AUTOCLOSE")
         self.drag = None
         self.place()
         if not self.shown:
@@ -322,10 +325,12 @@ class Panel:
     def show_item(self, item, reply):
         self.js("show", item, reply)
         self.show_at_pointer()
+        self.js("setLocked", self.locked)
 
     def show_status(self, text, error):
         self.js("status", text, error)
         self.show_at_pointer()
+        self.js("setLocked", self.locked)
 
 
 # ---------------------------------------------------------------- control socket
@@ -369,6 +374,8 @@ def serve():
         return True
 
     GLib.io_add_watch(sock.fileno(), GLib.IO_IN, on_conn)
+    hotkey.start(lambda klass: any(c in klass for c in GAME_CLASSES),
+                 lambda: GLib.idle_add(panel.check), log)
     threading.Thread(target=lambda: daemon.ensure_running(), daemon=True).start()
     Gtk.main()
     return 0
