@@ -217,7 +217,8 @@ window.pc = {
     setLocked(v) { locked = v; const el = document.querySelector(".hint"); if (el) el.textContent = hintText(); },
 };
 let locked = false;
-const hintText = () => (locked ? "Click \u00d7 or in the game to close" : "Move away to close");
+const hintText = () => (S && S.reply && S.reply.status === "ok" && S.reply.prices.some(p => p.unique) ? "Click a unique to search for it"
+                        : locked ? "Click \u00d7 or in the game to close" : "Move away to close");
 let maxHeight = 0;
 
 // ---------------------------------------------------------------- actions
@@ -268,6 +269,15 @@ const actions = {
         S.corrupted = S.corrupted !== "any" ? "any" : S.reply.options.item_corrupted === "1" ? "yes" : "no";
         changed();
     },
+    // An unidentified unique's candidates: search the one clicked, as if identified
+    // (price_check.cpp check_as: its name under the rarity line).
+    pick_unique(i) {
+        const name = S.reply.prices[i] && S.reply.prices[i].unique;
+        if (!name) return;
+        const item = S.item.replace(/^(Rarity: [^\n]*\n)/m, "$1" + name + "\n");
+        request("PRICE\n" + item).then(text => { window.pc.show(item, text); locked = true; window.pc.setLocked(true); })
+            .catch(() => {});
+    },
     toggle_orbs_only() { S.orbs_only = !S.orbs_only; S.stale = false; search(); },
 };
 
@@ -300,8 +310,9 @@ function sparkline(klass, pts, labels, dashed, baseline) {
 
 function priceRowsHtml(rows) {
     return rows.map(r => {
+        const pick = r.pick >= 0 ? ` data-act="pick_unique" data-i="${r.pick}"` : "";
         let h = `<div class="${cls("price-row week-scope", r.answer && "answer", r.rule && "rule", r.stale && "stale",
-                                    r.week_mini && "week-row")}">`;
+                                    r.pick >= 0 && "pick", r.week_mini && "week-row")}"${pick}>`;
         h += `<div class="pr-text"><div class="pr-label">${esc(r.label)}</div>`;
         if (r.meta || r.tag || r.week_mini) {
             h += `<div class="pr-meta">`;
@@ -667,11 +678,11 @@ function afterRender() {
     if (scroll) {
         scroll.style.maxHeight = "";
         if (maxHeight > 0) {
-            const over = document.documentElement.scrollHeight - maxHeight;
+            const over = document.getElementById("panel").getBoundingClientRect().height - maxHeight;
             if (over > 0) scroll.style.maxHeight = Math.max(80, scroll.scrollHeight - over) + "px";
         }
     }
-    requestAnimationFrame(() => post({ type: "size", w: document.body.offsetWidth, h: document.documentElement.scrollHeight }));
+    requestAnimationFrame(() => post({ type: "size", w: document.body.offsetWidth, h: Math.ceil(document.getElementById("panel").getBoundingClientRect().height) }));
 }
 
 document.addEventListener("click", e => {
