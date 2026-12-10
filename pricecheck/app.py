@@ -78,20 +78,42 @@ def clipboard_set(text):
     p.stdin.close()
 
 
+def press_copy_key():
+    """COPY_KEY ("ctrl+alt+c") pressed like a hand would: modifiers down, the
+    key held ~50 ms, all up. The player's own Ctrl (still held from Ctrl+D)
+    doesn't matter: it's pressed anyway."""
+    *mods, key = COPY_KEY.split("+")
+    names = {"ctrl": "Control_L", "alt": "Alt_L", "shift": "Shift_L", "super": "Super_L"}
+    mods = [names.get(m, m) for m in mods]
+    seq = ["xdotool"]
+    for m in mods:
+        seq += ["keydown", m]
+    seq += ["sleep", "0.04", "keydown", key, "sleep", "0.06", "keyup", key, "sleep", "0.03"]
+    for m in reversed(mods):
+        seq += ["keyup", m]
+    run(seq)
+
+
 def copy_item():
     """The hovered item's text, copied with the game's key; the clipboard put back."""
     saved = clipboard_get()
     clipboard_set("")
     time.sleep(0.03)
-    run(["xdotool", "key", "--clearmodifiers", COPY_KEY])
     item = None
-    deadline = time.monotonic() + 1.0
-    while time.monotonic() < deadline:
-        time.sleep(0.03)
-        text = clipboard_get()
-        if text and text.startswith("Item Class:"):
-            item = text
+    # The game reads the keyboard once a frame: an instant xdotool "key" is
+    # often missed. Hold each key a few frames, and try again if nothing came.
+    for attempt in range(3):
+        press_copy_key()
+        deadline = time.monotonic() + (0.35 if attempt < 2 else 0.8)
+        while time.monotonic() < deadline:
+            time.sleep(0.025)
+            text = clipboard_get()
+            if text and text.startswith("Item Class:"):
+                item = text
+                break
+        if item:
             break
+        log("copy: nothing after attempt", attempt + 1)
     if saved is not None and not (saved.startswith("Item Class:")):
         clipboard_set(saved)
     return item
@@ -146,6 +168,8 @@ class Panel:
             log("bad message", e)
             return
         kind = msg.get("type")
+        if kind not in ("size", "req"):
+            log("page:", kind)
         if kind == "ready":
             self.ready = True
             log("page ready: dpr", msg.get("dpr"), "innerWidth", msg.get("iw"), "zoom", self.view.get_zoom_level(),
@@ -265,6 +289,12 @@ class Panel:
         inside = wx <= x < wx + w and wy <= y < wy + h
         near = wx - slack <= x < wx + w + slack and wy - slack <= y < wy + h + slack
         if self.locked:
+            # Debug: buttons seen over the panel (do clicks reach X at all?).
+            root = Gdk.get_default_root_window()
+            _, _, _, m = root.get_device_position(pointer)
+            if inside and m & Gdk.ModifierType.BUTTON1_MASK and not getattr(self, "_dbg_btn", False):
+                log("pointer: button 1 down over the panel at", x, y)
+            self._dbg_btn = bool(inside and m & Gdk.ModifierType.BUTTON1_MASK)
             # Closed by × or by a click outside (in the game).
             root = Gdk.get_default_root_window()
             _, _, _, mask = root.get_device_position(pointer)
@@ -287,6 +317,7 @@ class Panel:
 
     # -- the check
     def check(self):
+        log("check: busy" if self.busy else "check")
         if self.busy:
             return
         if os.environ.get("POE_PRICECHECK_ANY_WINDOW") is None:
@@ -300,6 +331,7 @@ class Panel:
     def check_thread(self):
         try:
             item = copy_item()
+            log("copied", (item or "nothing").split("\n")[2:3])
             if not item:
                 GLib.idle_add(self.show_status, "No item under the mouse (nothing was copied).", False)
                 return

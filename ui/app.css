@@ -36,6 +36,9 @@ img { display: inline-block; }
     margin-bottom: 4px;
     z-index: 20;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+    /* It covers the listings above its own: going up, the mouse must reach
+       them, not the preview (which would keep its listing hovered). */
+    pointer-events: none;
 }
 .listing:hover .preview { display: block; }
 

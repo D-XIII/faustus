@@ -1,0 +1,31 @@
+Item Class: Quarterstaves
+Rarity: Rare
+Victory Pillar
+Bladed Quarterstaff
+--------
+Quality: +16% (augmented)
+Physical Damage: 151-310 (augmented)
+Fire Damage: 59-102 (fire)
+Critical Hit Chance: 12.33% (augmented)
+Attacks per Second: 1.71 (augmented)
+--------
+Requires: Level 59, 81 Dex, 33 Int
+--------
+Sockets: S S 
+--------
+Item Level: 64
+--------
+36% increased Physical Damage (rune)
+--------
+{ Prefix Modifier "Annealed" (Tier: 4) — Damage, Physical, Attack }
+Adds 23(19-29) to 46(33-49) Physical Damage
+{ Prefix Modifier "Serrated" (Tier: 7) — Damage, Physical, Attack }
+55(50-64)% increased Physical Damage
+{ Prefix Modifier "Incinerating" (Tier: 4) — Damage, Elemental, Fire, Attack }
+Adds 59(56-70) to 102(84-107) Fire Damage
+{ Suffix Modifier "of Fame" (Tier: 3) — Attack, Speed }
+22(20-22)% increased Attack Speed
+{ Desecrated Suffix Modifier "of Ulaman" (Tier: 1) — Life }
+Recover 11(6-12)% of Maximum Life when you expend at least 10 Combo
+{ Crafted Suffix Modifier "of Disaster" (Tier: 4) — Attack, Critical }
++2.33(2.11-2.7)% to Critical Hit Chance
