@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../ui/theme.css"><link rel="stylesheet" href="../ui/app.css"><base href="../ui/">
+</head><body><div id="panel"></div><script src="../test/fixtures.js"></script>
+<script>const SETT = "status\tok\nsetting\tleague\tauto\nsetting\tstatus\tinstant\nsetting\tmin_percent\t90\nsetting\tui_scale\t1\nsetting\thotkey.quick\tctrl+41\nsetting\thotkey.locked\tctrl+alt+41\nsetting\thotkey.settings\tctrl+alt+31\nsetting\tstash_scroll\ton\nsetting\tcursor\tgame\nsetting\thotkey.displays\t\nsetting\thotkey.wiki\tctrl+shift+41\nsetting\tauto_watch\ton\nsetting\tauto_watch_areas\tZealot's Vault;Arkhon's Vault;Scholar's Vault;Machinist's Vault\nsetting\tclient_log\t\nsetting\ttracking\tgpu\nsetting\theist_watch\ton\nsetting\tstartup_notice\ton\nsetting\tcopy_check\toff\nsetting\tcompact_graph\toff\nsetting\torbs_only\toff\nsetting\tmap_effect.1\t10,5,2,3\nsetting\tmap_effect.2\t10,5,2,3\nsetting\tmap_effect.3\t10,5,2,3\nsetting\thotkey.map_roll\t\nsetting\tmap_roll.1\ta1:70,r0:50,p0:20\nsetting\tmap_roll.2\ta1:70,r0:50,p0:20\nsetting\tmap_roll.3\ta1:70,r0:50,p0:20\nleague_option\tStandard\nleague_option\tHardcore\nleague_current\tauto\tStandard\nleague_current\tauto-hardcore\tHardcore\nleague\tStandard\nmap_profile\t1\nversion\t3.0.1\nlog\t~/.local/state/poe-waytrade/daemon-poe2.log\n"; window.testBridge = m => { if (m.type === "req") setTimeout(() => pc.reply(m.id, true, m.text.startsWith("SETTINGS") || m.text.startsWith("SET") ? SETT : "status\tok\n"), 5); };</script>
+<script src="app.js"></script>
+<script>const tab = parseInt(new URLSearchParams(location.search).get("tab") || "0", 10);
+pc.show(FIXTURES["currency-divine"].item, FIXTURES["currency-divine"].reply);
+setTimeout(() => { document.querySelector("#gear").click(); setTimeout(() => { if (tab) document.querySelectorAll(".tab")[tab].click(); }, 100); }, 700);</script>
+</body></html>

@@ -23,7 +23,14 @@ body {
 #head { cursor: move; }
 img { display: inline-block; }
 
-#gear { display: none; }
+/* The gear (RmlUi tints it with image-color; here a filter does). */
+#gear img { filter: brightness(0) invert(0.38); }
+#gear:hover img { filter: brightness(0) invert(0.95); }
+/* Settings: same window width as the panel. */
+#settings { position: static; left: auto; top: auto; width: 370px; }
+#settings #panel { border-radius: 0; }
+#settings .league-cell { box-sizing: border-box; padding: 0 0 0 0; }
+#settings-head { cursor: default; }
 
 /* The listing preview: in Waytrade it hangs left of the panel; a window can't
    show anything outside itself, so it covers the panel, above the listing. */

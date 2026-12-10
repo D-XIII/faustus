@@ -144,7 +144,7 @@ function fillWeek(r, p) {
 
 function placeWeeks(rows, n) {
     const one = n === 1 || (n === 2 && rows[1].label.startsWith("Stack of"));
-    if (one) { if (rows[n - 1].week) rows[n - 1].week_big = true; return; }
+    if (one && !compactGraph) { if (rows[n - 1].week) rows[n - 1].week_big = true; return; }
     for (let i = 0; i < n; i++) {
         const r = rows[i];
         if (!r.week) continue;
@@ -278,6 +278,7 @@ window.pc = {
     // A new check: the item copied from the game and the daemon's PRICE reply.
     show(item, replyText) {
         S = fromReply(item, parseReply(replyText));
+        SET = null;
         locked = false;
         weekRange = 0;
         render();
@@ -461,7 +462,7 @@ function headHtml(rep) {
         if (n2 && n2 !== "--------" && (rarity === "rare" || rarity === "unique")) { name = n1; base = n2; }
         else base = n1 || base;
     }
-    let h = `<div id="head"><div id="close" data-act="close">×</div>`;
+    let h = `<div id="head"><div id="close" data-act="close">×</div><div id="gear" data-act="open_settings"><img src="gear.png"></div>`;
     if (name) h += `<div class="${cls("title", rarity)}">${esc(name)}</div>`;
     h += `<div class="${cls(name ? "base" : "title", rarity)}">${esc(base)}</div>`;
     // "Rare · Boots · ilvl 82", but just "Stackable Currency" (ui.cpp).
@@ -484,6 +485,8 @@ function rarityOf(item) {
 
 function render() {
     const panel = document.getElementById("panel");
+    document.body.id = SET ? "settings" : "";
+    if (SET) { panel.innerHTML = settingsHtml(); return afterRender(); }
     if (!S) { panel.innerHTML = ""; return; }
     if (S.statusOnly) {
         panel.innerHTML = `<div id="head"><div id="close" data-act="close">×</div><div class="title currency">Price check</div></div>`
@@ -662,6 +665,131 @@ function mapHtml(rep) {
         h += `<div class="${cls("mapmod", u.mark)}" data-act="cycle_mod" data-i="${u.index}"><div class="mapmod-text">${esc(u.text)}</div><div class="mapmod-tag">${esc(u.tag)}</div></div>`;
     }
     return h + `</div>`;
+}
+
+// ---------------------------------------------------------------- settings
+// Waytrade's settings page (settings.rml), the parts that apply here: the
+// daemon keeps them (SETTINGS / SET), so they're shared with Waytrade.
+
+let SET = null;          // { values, leagues, current, league, pinned, version, log, tab, armed, note, error }
+let compactGraph = false;
+
+function parseSettings(text) {
+    const o = { values: {}, leagues: [], current: {}, league: "", pinned: "", version: "", log: "", profile: 1 };
+    for (const line of text.split("\n")) {
+        const [k, ...f] = line.split("\t");
+        if (k === "setting") o.values[f[0]] = f[1] || "";
+        else if (k === "league_option") o.leagues.push(f[0]);
+        else if (k === "league_current") o.current[f[0]] = f[1];
+        else if (k === "league") o.league = f[0];
+        else if (k === "league_pinned") o.pinned = f[0];
+        else if (k === "version") o.version = f[0];
+        else if (k === "log") o.log = f[0];
+        else if (k === "map_profile") o.profile = parseInt(f[0], 10) || 1;
+        else if (k === "status" && f[0] !== "ok") o.error = f[0];
+        else if (k === "message") o.message = f[0];
+    }
+    return o;
+}
+
+function loadSettings(open) {
+    return request("SETTINGS\n").then(text => {
+        const o = parseSettings(text);
+        compactGraph = o.values.compact_graph === "on";
+        if (open) SET = Object.assign(o, { tab: SET ? SET.tab : 0, armed: false, note: "" });
+        render();
+    }).catch(() => {});
+}
+
+function setSetting(key, value) {
+    SET.values[key] = value;
+    SET.note = "Saving…"; render();
+    request("SET\n" + key + "\t" + value).then(text => {
+        const o = parseSettings(text);
+        if (o.error) { SET.note = o.message || o.error; SET.noteError = true; render(); return; }
+        compactGraph = o.values.compact_graph === "on";
+        SET = Object.assign(o, { tab: SET.tab, armed: false, note: "Saved", noteError: false });
+        render();
+    }).catch(e => { SET.note = String(e.message || e); SET.noteError = true; render(); });
+}
+
+Object.assign(actions, {
+    open_settings() { loadSettings(true); },
+    settings_close() { SET = null; render(); },
+    settings_tab(i) { SET.tab = i; SET.armed = false; render(); },
+    league_pick(_i, el) { setSetting("league", el.dataset.v); },
+    settings_status(_i, el) { setSetting("status", el.dataset.v); },
+    min_step(_i, el) {
+        const v = Math.max(50, Math.min(100, parseInt(SET.values.min_percent || "90", 10) + parseInt(el.dataset.v, 10)));
+        setSetting("min_percent", String(v));
+    },
+    toggle_setting(_i, el) { setSetting(el.dataset.k, el.dataset.v); },
+    settings_profile(p) {
+        SET.profile = p; render();
+        request("MAPPROFILE\n" + p).then(() => loadSettings(true)).catch(() => {});
+    },
+    map_reset() {
+        if (!SET.armed) { SET.armed = true; render(); return; }
+        SET.armed = false;
+        request("MAPRESET\n" + SET.profile).then(() => { SET.note = "Profile reset"; SET.noteError = false; render(); }).catch(() => {});
+    },
+});
+
+function settingsHtml() {
+    const v = SET.values, tabs = ["Price check", "Waystone check", "About"];
+    const btn = (on, act, extra, label) => `<div class="${cls("button", on && "on")}" data-act="${act}"${extra}>${label}</div>`;
+    const onOff = (key, label, desc) => `<div class="setting-row"><div class="setting-text"><div class="setting-name">${label}</div>`
+        + `<div class="setting-desc">${desc}</div></div><div class="button-row toggle">`
+        + btn(v[key] === "on", "toggle_setting", ` data-k="${key}" data-v="on"`, "On")
+        + btn(v[key] !== "on", "toggle_setting", ` data-k="${key}" data-v="off"`, "Off") + `</div></div>`;
+    let h = `<div id="settings-head"><div id="close" data-act="settings_close">×</div>`
+          + `<div class="title currency">poe-pricecheck</div><div class="subtitle">Settings · Waytrade daemon ${esc(SET.version)}</div><div class="tabs">`;
+    tabs.forEach((t, i) => { h += `<div class="${cls("tab", SET.tab === i && "on")}" data-act="settings_tab" data-i="${i}">${t}</div>`; });
+    h += `</div></div><div id="scroll"><div class="settings-body">`;
+    if (SET.tab === 0) {
+        h += `<div class="group-label">League</div>`;
+        if (!SET.pinned) {
+            const choices = [["auto", "Current", SET.current.auto], ["auto-hardcore", "Current hardcore", SET.current["auto-hardcore"]]]
+                .concat(SET.leagues.map(l => [l, l, ""]));
+            h += `<div class="league-grid">`;
+            for (const [val, label, now] of choices)
+                h += `<div class="league-cell">${btn(v.league === val, "league_pick", ` data-v="${esc(val)}"`,
+                      `<div>${esc(label)}</div>${now ? `<div class="league-now">${esc(now)}</div>` : ""}`)}</div>`;
+            h += `</div><div class="setting-foot">"Current" and "Current hardcore" follow poe.ninja into each new league.</div>`;
+        } else {
+            h += `<div class="step-value fixed">${esc(SET.pinned)}</div><div class="setting-foot">Set by POE_LEAGUE, which overrides this.</div>`;
+        }
+        h += `<div class="group-label spaced">Trade searches count</div><div class="button-row">`
+           + btn(v.status === "instant", "settings_status", ` data-v="instant"`, "Instant buyout")
+           + btn(v.status === "available", "settings_status", ` data-v="available"`, "+ In person")
+           + btn(v.status === "any", "settings_status", ` data-v="any"`, "Any seller") + `</div>`;
+        h += `<div class="group-label spaced">Filters</div><div class="setting-row"><div class="setting-text">`
+           + `<div class="setting-name">Default minimum</div><div class="setting-desc">How far below your roll a ticked filter starts</div></div>`
+           + `<div class="stepper"><div class="step" data-act="min_step" data-v="5">−</div>`
+           + `<div class="step-value">${100 - parseInt(v.min_percent || "90", 10)}%</div>`
+           + `<div class="step" data-act="min_step" data-v="-5">+</div></div></div>`;
+        h += `<div class="group-label spaced">poe.ninja</div>`
+           + onOff("compact_graph", "Compact graph", "A single price's last week as a small graph in its row");
+        h += `<div class="group-label spaced">Listings</div>`
+           + onOff("orbs_only", "Exalted and divine only", "Listings priced in other currencies are left out");
+    } else if (SET.tab === 1) {
+        h += `<div class="group-label">Active profile</div><div class="button-row">`;
+        ["I", "II", "III"].forEach((n, i) => { h += btn(SET.profile === i + 1, "settings_profile", ` data-i="${i + 1}"`, n); });
+        h += `</div><div class="setting-foot">Each profile keeps its own marks; switch per build. The waystone check shows the same profile.</div>`
+           + `<div class="group-label spaced">Marks</div><div class="setting-row"><div class="setting-text">`
+           + `<div class="setting-name">Reset this profile</div><div class="setting-desc">Back to the default deadly and warning mods</div></div>`
+           + `<div class="${cls("button", SET.armed && "warn")}" data-act="map_reset">${SET.armed ? "Click again to reset" : "Reset…"}</div></div>`;
+    } else {
+        const row = (l, val) => `<div class="about-row"><div class="about-label">${l}</div><div class="about-value">${esc(val)}</div></div>`;
+        h += row("Prices for", SET.league) + row("Hotkey", "Ctrl+D (POE_PRICECHECK_HOTKEY)")
+           + row("Copy key", "Ctrl+Alt+C") + row("Daemon", "poe-waytrade-daemon " + SET.version)
+           + row("Daemon log", SET.log) + row("Tool log", "journalctl --user | grep pricecheck")
+           + row("Source", "~/poe-pricecheck");
+    }
+    h += `</div></div>`;
+    h += `<div class="settings-foot"><div class="${cls("note", SET.noteError && "error")}">${esc(SET.note || "Saved for Waytrade too")}</div>`
+       + `<div class="link" data-act="settings_close">Back</div></div>`;
+    return h;
 }
 
 function filterHtml(f) {
@@ -910,4 +1038,5 @@ document.addEventListener("mousedown", e => {
 }, true);
 document.addEventListener("mouseenter", () => post({ type: "enter" }));
 document.addEventListener("mouseleave", () => post({ type: "leave" }));
+setTimeout(() => loadSettings(false), 500);
 post({ type: "ready", dpr: window.devicePixelRatio, iw: window.innerWidth });
