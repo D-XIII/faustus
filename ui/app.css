@@ -30,7 +30,8 @@ img { display: inline-block; }
 #settings { position: static; left: auto; top: auto; width: 370px; }
 #settings #panel { border-radius: 0; }
 #settings .league-cell { box-sizing: border-box; padding: 0 0 0 0; }
-#settings-head { cursor: default; }
+#settings-head { cursor: move; }
+#settings-head .tab, #settings-head #close { cursor: pointer; }
 
 /* The listing preview: in Waytrade it hangs left of the panel; a window can't
    show anything outside itself, so it covers the panel, above the listing. */

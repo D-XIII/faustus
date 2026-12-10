@@ -1046,7 +1046,10 @@ function setFromDrag(x) {
 
 document.addEventListener("mousedown", e => {
     post({ type: "lock" });
-    if (e.button === 0 && e.target.closest("#head") && !e.target.closest("#close")) post({ type: "dragstart" });
+    // Dragging a header (the panel's or the settings page's) moves the window;
+    // not from its buttons (×, the gear, the tabs).
+    if (e.button === 0 && e.target.closest("#head, #settings-head") && !e.target.closest("#close, #gear, .tab"))
+        post({ type: "dragstart" });
 }, true);
 document.addEventListener("mouseenter", () => post({ type: "enter" }));
 document.addEventListener("mouseleave", () => post({ type: "leave" }));

@@ -167,6 +167,7 @@ class Panel:
         self.entered = False
         self.busy = False
         self.locked = False
+        self.pressed = False
         self.user_pos = None
         self.drag = None
         self.size = (WIDTH, 120)
@@ -268,6 +269,10 @@ class Panel:
         # closes when the mouse moves away, like Waytrade's quick look).
         self.locked = not os.environ.get("POE_PRICECHECK_AUTOCLOSE")
         self.drag = None
+        # A button already held in the game (moving the character) when the
+        # panel opens isn't a click outside it.
+        _, _, _, mask = Gdk.get_default_root_window().get_device_position(seat.get_pointer())
+        self.pressed = bool(mask & (Gdk.ModifierType.BUTTON1_MASK | Gdk.ModifierType.BUTTON3_MASK))
         self.place()
         if not self.shown:
             self.win.show_all()
@@ -306,12 +311,18 @@ class Panel:
         inside = wx <= x < wx + w and wy <= y < wy + h
         near = wx - slack <= x < wx + w + slack and wy - slack <= y < wy + h + slack
         if self.locked:
-            # Closed by × or by a click outside (in the game).
+            # Closed by × or by a click outside (in the game): a press that
+            # starts outside. A button held since a press in the panel (a drag
+            # that outran the window, a slider) doesn't count.
             root = Gdk.get_default_root_window()
             _, _, _, mask = root.get_device_position(pointer)
             buttons = Gdk.ModifierType.BUTTON1_MASK | Gdk.ModifierType.BUTTON3_MASK
-            if not inside and mask & buttons:
+            pressed = bool(mask & buttons)
+            if pressed and not self.pressed and not inside:
+                self.pressed = pressed
                 self.hide()
+                return True
+            self.pressed = pressed
             return True
         if inside:
             self.entered = True
