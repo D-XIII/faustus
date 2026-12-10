@@ -20,7 +20,7 @@ body {
 /* The window is the panel: its corners can't be transparent without a
    compositor, so square ones, with the border on the window's edge. */
 #panel { border-radius: 0; min-height: 40px; }
-#head { cursor: default; }
+#head { cursor: move; }
 img { display: inline-block; }
 
 #gear { display: none; }

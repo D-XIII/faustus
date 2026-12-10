@@ -128,6 +128,8 @@ class Panel:
         self.entered = False
         self.busy = False
         self.locked = False
+        self.user_pos = None
+        self.drag = None
         self.size = (WIDTH, 120)
         self.max_h = 800
         GLib.timeout_add(25, self.watch_pointer)
@@ -154,6 +156,13 @@ class Panel:
             self.resize(int(msg.get("h", 120)))
         elif kind == "close":
             self.hide()
+        elif kind == "dragstart":
+            # Dragging the header moves the panel (like Waytrade's); the X
+            # window has no window manager to do it, so we follow the pointer.
+            pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+            _, x, y = pointer.get_position()
+            wx, wy = self.win.get_position()
+            self.drag = (x - wx, y - wy)
         elif kind == "lock":
             # Like Waytrade: a click in the panel keeps it open until × or a
             # click in the game.
@@ -179,6 +188,11 @@ class Panel:
         x, y = self.origin
         g = self.monitor_geometry(x, y)
         w, h = self.size
+        if self.user_pos:
+            # Moved by hand: stays there, kept on screen as it grows.
+            ux, uy = self.user_pos
+            self.win.move(ux, max(g.y, min(uy, g.y + g.height - h)))
+            return
         # Right of the cursor (the item's tooltip is usually above it), else left.
         px = x + 28
         if px + w > g.x + g.width - 8:
@@ -208,6 +222,8 @@ class Panel:
         self.origin = (x, y)
         self.entered = False
         self.locked = False
+        self.user_pos = None  # a new check puts it back in its usual place
+        self.drag = None
         self.place()
         if not self.shown:
             self.win.show_all()
@@ -227,6 +243,19 @@ class Panel:
         seat = Gdk.Display.get_default().get_default_seat()
         pointer = seat.get_pointer()
         _, x, y = pointer.get_position()
+        if self.drag:
+            root = Gdk.get_default_root_window()
+            _, _, _, mask = root.get_device_position(pointer)
+            if mask & Gdk.ModifierType.BUTTON1_MASK:
+                g = self.monitor_geometry(x, y)
+                w, h = self.size
+                nx = max(g.x - w + 60, min(x - self.drag[0], g.x + g.width - 60))
+                ny = max(g.y, min(y - self.drag[1], g.y + g.height - 40))
+                self.user_pos = (nx, ny)
+                self.win.move(nx, ny)
+            else:
+                self.drag = None
+            return True
         wx, wy = self.win.get_position()
         w, h = self.size
         slack = 24

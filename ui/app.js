@@ -728,7 +728,10 @@ function setFromDrag(x) {
     changed();
 }
 
-document.addEventListener("mousedown", () => post({ type: "lock" }), true);
+document.addEventListener("mousedown", e => {
+    post({ type: "lock" });
+    if (e.button === 0 && e.target.closest("#head") && !e.target.closest("#close")) post({ type: "dragstart" });
+}, true);
 document.addEventListener("mouseenter", () => post({ type: "enter" }));
 document.addEventListener("mouseleave", () => post({ type: "leave" }));
 post({ type: "ready", dpr: window.devicePixelRatio, iw: window.innerWidth });

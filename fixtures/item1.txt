@@ -1,0 +1,29 @@
+Item Class: Gloves
+Rarity: Unique
+Lochtonial Caress
+Fists of Stone
+--------
+Evasion Rating: 296 (augmented)
+Energy Shield: 148 (augmented)
+--------
+Item Level: 79
+--------
+{ Implicit Modifier }
+Has +3 to Evasion Rating per player level
+Has +1 to maximum Energy Shield per player level
+--------
+{ Unique Modifier }
+6(5-10)% chance to grant a Endurance Charge to Allies in your Presence on Hit
+10(5-10)% chance to grant a Frenzy Charge to Allies in your Presence on Hit
+9(5-10)% chance to grant a Power Charge to Allies in your Presence on Hit
+{ Unique Modifier — Attack, Speed }
+20(13-20)% increased Attack Speed
+{ Unique Modifier }
+Cannot Leech Mana — Unscalable Value
+{ Unique Modifier }
+8(9-7)% less damage taken while on Low Life
+{ Unique Modifier }
+Has +1 to Evasion Rating per player level
+Has +1 to maximum Energy Shield per player level
+--------
+Unmodifiable
