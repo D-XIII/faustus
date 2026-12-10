@@ -145,6 +145,9 @@ class Panel:
         self.win.set_default_size(WIDTH, 120)
         self.win.set_resizable(False)
         self.win.set_keep_above(True)
+        icon = os.path.join(UI_DIR, "icon", "faustus-128.png")
+        if os.path.exists(icon):
+            self.win.set_icon_from_file(icon)
 
         manager = WebKit2.UserContentManager()
         manager.register_script_message_handler("bridge")

@@ -1,4 +1,6 @@
-# poe-pricecheck
+<p align="center"><img src="ui/icon/faustus-128.png" width="96" alt="Faustus"></p>
+
+# Faustus
 
 Price check Path of Exile 2 pour Linux en session **X11 (i3)**, avec le design et
 le moteur de prix de [Waytrade](https://github.com/Maselkov/poe-waytrade)
@@ -105,6 +107,11 @@ qu'il dérive de [Waytrade](https://github.com/Maselkov/poe-waytrade)
   `settings.rml` et la logique d'affichage de `src/ui.cpp` / `price_check.cpp` ;
 - `ui/gear.png` vient de `assets/ui/` ;
 - `fixtures/upstream/` sont les objets d'exemple de `daemon/fixtures/poe2/items`.
+
+Icône (`ui/icon/`) : « Hood » par [Lorc](https://lorcblog.blogspot.com/),
+[game-icons.net](https://game-icons.net/1x1/lorc/hood.html), sous
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recolorée et posée sur un fond.
+Le nom fait référence à Faustus, le marchand du Currency Exchange de PoE.
 
 Polices : Inter et Cinzel, sous SIL Open Font License (`ui/fonts/*-OFL.txt`).
 Le démon de prix (`poe-waytrade-daemon`) n'est pas inclus : c'est le programme de

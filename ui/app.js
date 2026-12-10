@@ -743,7 +743,7 @@ function settingsHtml() {
         + btn(v[key] === "on", "toggle_setting", ` data-k="${key}" data-v="on"`, "On")
         + btn(v[key] !== "on", "toggle_setting", ` data-k="${key}" data-v="off"`, "Off") + `</div></div>`;
     let h = `<div id="settings-head"><div id="close" data-act="settings_close">×</div>`
-          + `<div class="title currency">poe-pricecheck</div><div class="subtitle">Settings · Waytrade daemon ${esc(SET.version)}</div><div class="tabs">`;
+          + `<div class="title currency">Faustus</div><div class="subtitle">Settings · Waytrade daemon ${esc(SET.version)}</div><div class="tabs">`;
     tabs.forEach((t, i) => { h += `<div class="${cls("tab", SET.tab === i && "on")}" data-act="settings_tab" data-i="${i}">${t}</div>`; });
     h += `</div></div><div id="scroll"><div class="settings-body">`;
     if (SET.tab === 0) {
@@ -784,7 +784,7 @@ function settingsHtml() {
         h += row("Prices for", SET.league) + row("Hotkey", "Ctrl+D (POE_PRICECHECK_HOTKEY)")
            + row("Copy key", "Ctrl+Alt+C") + row("Daemon", "poe-waytrade-daemon " + SET.version)
            + row("Daemon log", SET.log) + row("Tool log", "journalctl --user | grep pricecheck")
-           + row("Source", "~/poe-pricecheck");
+           + row("Source", "github.com/D-XIII/faustus");
     }
     h += `</div></div>`;
     h += `<div class="settings-foot"><div class="${cls("note", SET.noteError && "error")}">${esc(SET.note || "Saved for Waytrade too")}</div>`
