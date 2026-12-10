@@ -1,0 +1,13 @@
+status	map
+title	Desolate Route
+subtitle	Tier 14 · Waystones
+stat	Revives Available	2	2	2	2
+stat	Pack Size	+34%	+34%	+34%	+34%
+stat	Rare Monsters	+28%	+28%	+28%	+28%
+stat	Waystone Drop Chance	+75%	+75%	+75%	+75%
+mod	Area has patches of Shocked Ground	Area has patches of Shocked Ground	---
+mod	#% increased Monster Damage	28% increased Monster Damage	---
+mod	Monsters fire # additional Projectiles	Monsters fire 2 additional Projectiles	www
+mod	Monsters have #% increased Critical Hit Chance	Monsters have 293% increased Critical Hit Chance	---
+mod	#% to Monster Critical Damage Bonus	+26% to Monster Critical Damage Bonus	---
+profile	1

@@ -43,6 +43,7 @@ function parseReply(text) {
         status: "", message: "", title: "", subtitle: "", league: "", age: -1,
         prices: [], filters: [], options: {}, listings: [], searched: false,
         summary: null, total: "", url: "",
+        map_stats: [], map_mods: [], profile: 1,
     };
     let cur = null;
     for (const line of text.split("\n")) {
@@ -86,6 +87,9 @@ function parseReply(text) {
         case "preview": if (cur) cur.preview.push({ kind: f[0], text: f[1] || "", tier: parseInt(f[2], 10) || 0 }); break;
         case "value": if (cur) cur.values[parseInt(f[0], 10)] = f[1] || ""; break;
         case "total": r.total = f[0] || ""; break;
+        case "stat": r.map_stats.push({ label: f[0] || "", value: f[1] || "", by_profile: f.slice(2) }); break;
+        case "mod": r.map_mods.push({ key: f[0] || "", text: f[1] || "", marks: (f[2] || "---").padEnd(3, "-") }); break;
+        case "profile": r.profile = parseInt(f[0], 10) || 1; break;
         case "url": r.url = f[0] || ""; break;
         }
     }
@@ -264,6 +268,7 @@ function fromReply(item, reply, keep) {
         unid: reply.options.unidentified === "1",
         orbs_only: reply.options.orbs_only === "1",
         filters: reply.filters.map(f => Object.assign({}, f)),
+        other: null,   // the other view's reply (map check <-> price check)
     };
     if (keep) s.searching = false;
     return s;
@@ -292,7 +297,8 @@ window.pc = {
     setLocked(v) { locked = v; const el = document.querySelector(".hint"); if (el) el.textContent = hintText(); },
 };
 let locked = false;
-const hintText = () => (S && S.reply && S.reply.status === "ok" && S.reply.prices.some(p => p.unique) ? "Click a unique to search for it"
+const hintText = () => (S && S.reply && S.reply.status === "map" ? "Click a mod to mark it \u00b7 right-click to go back"
+                        : S && S.reply && S.reply.status === "ok" && S.reply.prices.some(p => p.unique) ? "Click a unique to search for it"
                         : locked ? "Click \u00d7 or in the game to close" : "Move away to close");
 let maxHeight = 0;
 
@@ -354,6 +360,32 @@ const actions = {
             .catch(() => {});
     },
     week_range(_i, el) { cycleWeekRange(el.dataset.ref); },
+    // Map check (ui.cpp sync_map, price_check.cpp cycle_mod/set_profile).
+    cycle_mod(i, el, back) {
+        const m = S.reply.map_mods[i], slot = S.reply.profile - 1, order = "-dwg";
+        let at = order.indexOf(m.marks[slot]); if (at < 0) at = 0;
+        const next = order[(at + (back ? 3 : 1)) % 4];
+        m.marks = m.marks.slice(0, slot) + next + m.marks.slice(slot + 1);
+        request("MAPMARK\n" + (slot + 1) + "\n" + next + "\n" + m.key).catch(() => {});
+        render();
+    },
+    set_profile(p) {
+        if (p === S.reply.profile) return;
+        S.reply.profile = p; S.mapOrder = null;
+        request("MAPPROFILE\n" + p).catch(() => {});
+        render();
+    },
+    switch_view() {
+        const cur = S, other = S.other;
+        if (other) { other.other = cur; S = other; render(); return; }
+        const kind = cur.reply.status === "map" ? "PRICE" : "MAPCHECK";
+        request(kind + "\n" + cur.item).then(text => {
+            if (S !== cur) return;
+            S = fromReply(cur.item, parseReply(text));
+            S.other = cur;
+            render();
+        }).catch(() => {});
+    },
     toggle_orbs_only() { S.orbs_only = !S.orbs_only; S.stale = false; search(); },
 };
 
@@ -476,6 +508,8 @@ function render() {
         h += `<div class="price-card alone">${priceRowsHtml(rows)}`;
         if (foot) h += `<div class="pr-meta pr-foot"><div class="pr-meta-text">${esc(foot)}</div>${thin(listed) ? `<div class="tag">thin</div>` : ""}</div>`;
         h += `</div>`;
+    } else if (rep.status === "map") {
+        h += mapHtml(rep);
     } else if (rep.status === "trade") {
         h += tradeHtml(rep);
     } else {
@@ -531,6 +565,7 @@ function tradeHtml(rep) {
     if (o.base_preset === "1") h += `<div class="${cls("toggle-chip preset", S.preset === "base" && "on")}" data-act="toggle_preset">Base item</div>`;
     if ("six_link" in o) h += `<div class="${cls("toggle-chip links", S.six_link && "on")}" data-act="toggle_six_link">6-link</div>`;
     if ("unidentified" in o) h += `<div class="${cls("toggle-chip unid", S.unid && "on")}" data-act="toggle_unidentified">Unidentified</div>`;
+    if (isMapLike(S.item)) h += `<div class="toggle-chip view" data-act="switch_view">${"Map check"}</div>`;
     const ic = o.item_corrupted === "1";
     h += `<div class="${cls("toggle-chip corr", ic ? "yes" : "no", S.corrupted !== "any" && "on")}" data-act="toggle_corrupted">${ic ? "Corrupted" : "Uncorrupted"}</div>`;
     h += `</div>`;
@@ -568,6 +603,63 @@ function tradeHtml(rep) {
         h += listingsHtml(rep);
         h += `<div class="actions"><div class="${S.stale ? "button" : "button secondary"}" data-act="search">${S.searching ? "Searching…" : "Search again"}</div>`
            + `<div class="button secondary" data-act="open_trade">Open on trade site</div></div>`;
+    }
+    return h + `</div>`;
+}
+
+const MAP_CLASSES = ["Maps", "Misc Map Items", "Contracts", "Heist Contracts", "Blueprints", "Heist Blueprints",
+                     "Expedition Logbooks", "Waystones"];
+function isMapLike(item) {
+    const klass = (/^Item Class: (.+)$/m.exec(item || "") || [])[1] || "";
+    return MAP_CLASSES.includes(klass);
+}
+
+function mapHtml(rep) {
+    const p = Math.min(3, Math.max(1, rep.profile));
+    const rename = { "Item Quantity": "Quantity", "Item Rarity": "Rarity", "Monster Pack Size": "Pack size" };
+    let deadly = 0, warnings = 0, good = 0, unmarked = 0;
+    const mods = rep.map_mods.map((m, i) => {
+        const mark = m.marks[p - 1];
+        const u = { index: i, text: m.text, mark: "", tag: "" };
+        if (mark === "d") { u.mark = "deadly"; u.tag = "Deadly"; deadly++; }
+        else if (mark === "w") { u.mark = "warning"; u.tag = "Warning"; warnings++; }
+        else if (mark === "g") { u.mark = "good"; u.tag = "Good"; good++; }
+        else unmarked++;
+        return u;
+    });
+    // Dangerous first; the order is kept while marking, so rows don't jump.
+    if (!S.mapOrder || S.mapOrder.length !== mods.length) {
+        const rank = u => ({ deadly: 0, warning: 1, good: 2 }[u.mark] ?? 3);
+        S.mapOrder = mods.slice().sort((a, b) => rank(a) - rank(b) || a.index - b.index).map(u => u.index);
+    }
+    const count = (n, one, many) => n + " " + (n === 1 ? one : many);
+    let verdict, kind;
+    if (deadly || warnings) {
+        kind = deadly ? "deadly" : "warning";
+        verdict = joined([deadly ? count(deadly, "deadly mod", "deadly mods") : "", warnings ? count(warnings, "warning", "warnings") : ""]);
+    } else { kind = "clean"; verdict = rep.map_mods.length ? "No dangerous mods" : "No mods"; }
+    if (good) verdict += " · " + count(good, "good mod", "good mods");
+    if (unmarked) verdict += " · " + count(unmarked, "unmarked", "unmarked");
+
+    let h = `<div class="${cls("verdict", kind)}">${esc(verdict)}</div>`;
+    if (rep.map_stats.length) {
+        h += `<div class="chips">`;
+        for (const st of rep.map_stats)
+            h += `<div class="chip"><span class="chip-label">${esc(rename[st.label] || st.label)}</span> ${esc(st.by_profile[p - 1] || st.value)}</div>`;
+        h += `</div>`;
+    }
+    const price = rep.prices[0];
+    const mapPrice = price ? (price.divine >= 1 ? fmt(price.divine, price.divine >= 10 ? 0 : 1) + " div" : chaosText(price.chaos)) : "";
+    h += `<div class="map-price"><div class="map-price-text">`
+       + (mapPrice ? `<span class="map-price-value">≈ ${esc(mapPrice)}</span>${price.label ? `<span class="chip-label"> ${esc(price.label)}</span>` : ""}<span class="chip-label"> · poe.ninja</span>`
+                   : `<span class="chip-label">No poe.ninja price</span>`)
+       + `</div><div class="toggle-chip view" data-act="switch_view">Price check</div></div>`;
+    h += `<div class="profiles"><span class="profiles-label">Profile</span>`;
+    ["I", "II", "III"].forEach((n, i) => { h += `<div class="${cls("profile", p === i + 1 && "active")}" data-act="set_profile" data-i="${i + 1}">${n}</div>`; });
+    h += `</div><div class="mods">`;
+    for (const i of S.mapOrder) {
+        const u = mods[i];
+        h += `<div class="${cls("mapmod", u.mark)}" data-act="cycle_mod" data-i="${u.index}"><div class="mapmod-text">${esc(u.text)}</div><div class="mapmod-tag">${esc(u.tag)}</div></div>`;
     }
     return h + `</div>`;
 }
@@ -761,6 +853,13 @@ function afterRender() {
     }
     requestAnimationFrame(() => post({ type: "size", w: document.body.offsetWidth, h: Math.ceil(document.getElementById("panel").getBoundingClientRect().height) }));
 }
+
+// Right-click on a waystone mod: its mark backwards.
+document.addEventListener("contextmenu", e => {
+    const el = e.target.closest("[data-act='cycle_mod']");
+    e.preventDefault();
+    if (el && S) actions.cycle_mod(parseInt(el.dataset.i, 10), el, true);
+});
 
 document.addEventListener("click", e => {
     const el = e.target.closest("[data-act]");

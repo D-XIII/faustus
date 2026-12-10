@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../ui/theme.css"><link rel="stylesheet" href="../ui/app.css">
+<base href="../ui/">
+</head><body><div id="panel"></div>
+<script src="../test/fixtures.js"></script>
+<script>
+window.testBridge = msg => {
+  if (msg.type !== "req") return;
+  const reply = msg.text.startsWith("PRICE") ? FIXTURES["waystone-rare"].reply : "status\tok\n";
+  setTimeout(() => pc.reply(msg.id, true, reply), 10);
+};
+</script>
+<script src="app.js"></script>
+<script>
+const step = new URLSearchParams(location.search).get("step") || "0";
+pc.show(FIXTURES["waystone-rare.map"].item, FIXTURES["waystone-rare.map"].reply);
+setTimeout(() => {
+  if (step >= "1") { document.querySelectorAll(".mapmod")[1].click(); document.querySelectorAll(".mapmod")[2].click(); document.querySelectorAll(".mapmod")[2].click(); }
+  if (step >= "2") document.querySelector(".map-price .toggle-chip").click();
+}, 100);
+</script>
+</body></html>

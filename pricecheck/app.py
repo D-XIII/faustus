@@ -78,6 +78,20 @@ def clipboard_set(text):
     p.stdin.close()
 
 
+MAP_CLASSES = ("Maps", "Misc Map Items", "Contracts", "Heist Contracts", "Blueprints", "Heist Blueprints",
+               "Expedition Logbooks", "Waystones")
+
+
+def first_request(item):
+    """Like Waytrade: a waystone (magic or rare) opens on its map check; the
+    panel switches to its price check. Everything else is priced."""
+    klass = next((l[12:].strip() for l in item.splitlines() if l.startswith("Item Class: ")), "")
+    rarity = next((l[8:].strip() for l in item.splitlines() if l.startswith("Rarity: ")), "")
+    if klass in MAP_CLASSES and klass != "Expedition Logbooks" and rarity != "Normal":
+        return "MAPCHECK\n" + item
+    return "PRICE\n" + item
+
+
 def press_copy_key():
     """COPY_KEY ("ctrl+alt+c") pressed like a hand would: modifiers down, the
     key held ~50 ms, all up. The player's own Ctrl (still held from Ctrl+D)
@@ -332,7 +346,7 @@ class Panel:
             self.save_last(item)
             try:
                 daemon.ensure_running()
-                reply = daemon.request("PRICE\n" + item, timeout=30)
+                reply = daemon.request(first_request(item), timeout=30)
             except Exception as e:  # noqa: BLE001
                 GLib.idle_add(self.show_status, "Price service unavailable: %s" % e, True)
                 return
@@ -394,7 +408,7 @@ def serve():
 
             def work():
                 daemon.ensure_running()
-                reply = daemon.request("PRICE\n" + item, timeout=30)
+                reply = daemon.request(first_request(item), timeout=30)
                 GLib.idle_add(panel.show_item, item, reply)
             threading.Thread(target=work, daemon=True).start()
         return True
