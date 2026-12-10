@@ -979,7 +979,7 @@ function afterRender() {
             if (over > 0) scroll.style.maxHeight = Math.max(80, scroll.scrollHeight - over) + "px";
         }
     }
-    requestAnimationFrame(() => post({ type: "size", w: document.body.offsetWidth, h: Math.ceil(document.getElementById("panel").getBoundingClientRect().height) }));
+    requestAnimationFrame(postSize);
 }
 
 // Right-click on a waystone mod: its mark backwards.
@@ -988,6 +988,18 @@ document.addEventListener("contextmenu", e => {
     e.preventDefault();
     if (el && S) actions.cycle_mod(parseInt(el.dataset.i, 10), el, true);
 });
+
+// The window follows the panel's height, also when it changes on its own
+// (fonts arriving, icons loading, a hover preview's text wrapping).
+let lastSize = 0;
+function postSize() {
+    const h = Math.ceil(document.getElementById("panel").getBoundingClientRect().height);
+    if (h === lastSize) return;
+    lastSize = h;
+    post({ type: "size", w: document.body.offsetWidth, h });
+}
+new ResizeObserver(postSize).observe(document.getElementById("panel"));
+if (document.fonts) document.fonts.ready.then(postSize);
 
 document.addEventListener("click", e => {
     const el = e.target.closest("[data-act]");

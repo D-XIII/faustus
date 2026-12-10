@@ -34,7 +34,7 @@ from gi.repository import Gdk, GLib, Gtk, WebKit2  # noqa: E402
 
 from . import daemon, hotkey  # noqa: E402
 
-CONTROL = "\0poe-pricecheck"
+CONTROL = "\0" + os.environ.get("POE_PRICECHECK_CONTROL", "poe-pricecheck")
 UI_DIR = os.environ.get("POE_PRICECHECK_UI", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui"))
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "poe-pricecheck")
 GAME_CLASSES = ("steam_app_2694490", "pathofexile")
