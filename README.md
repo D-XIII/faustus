@@ -4,7 +4,7 @@
 
 Price check Path of Exile 2 pour Linux en session **X11 (i3)**, avec le design et
 le moteur de prix de [Waytrade](https://github.com/Maselkov/poe-waytrade)
-(GPL-3.0, voir LICENSE.waytrade).
+(GPL-3.0).
 
 ## Pourquoi ce projet
 
