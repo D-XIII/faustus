@@ -58,7 +58,14 @@ def ensure_running(log_path=None):
         return
     except OSError:
         pass
-    env = dict(os.environ, POE_WAYTRADE_GAME="poe2")
+    # A plain host environment for the daemon and the Chrome it starts for
+    # trade searches: not our GTK wrapper's (or a dev shell's) library paths.
+    # Started from a sandboxed shell, Chrome exits at once ("chromium exited").
+    drop = ("LD_LIBRARY_PATH", "LD_PRELOAD", "GI_TYPELIB_PATH", "GIO_EXTRA_MODULES",
+            "GDK_PIXBUF_MODULE_FILE", "GST_PLUGIN_SYSTEM_PATH_1_0", "PYTHONPATH", "PYTHONHOME")
+    env = {k: v for k, v in os.environ.items()
+           if k not in drop and not k.startswith(("NIX_", "IN_NIX_SHELL"))}
+    env["POE_WAYTRADE_GAME"] = "poe2"
     log = open(log_path or os.path.expanduser("~/.local/state/poe-pricecheck/daemon.log"), "a")
     subprocess.Popen(["poe-waytrade-daemon"], env=env, stdout=log, stderr=log,
                      stdin=subprocess.DEVNULL, start_new_session=True)
