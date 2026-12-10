@@ -2,117 +2,121 @@
 
 # Faustus
 
-Price check Path of Exile 2 pour Linux en session **X11 (i3)**, avec le design et
-le moteur de prix de [Waytrade](https://github.com/Maselkov/poe-waytrade)
-(GPL-3.0).
+Path of Exile 2 price checking for Linux on **X11 (i3)**, with the look and the
+price engine of [Waytrade](https://github.com/Maselkov/poe-waytrade) (GPL-3.0).
 
-## Pourquoi ce projet
+## Why
 
-Je joue à PoE 2 sous NixOS. Ma session de tous les jours est niri (Wayland), et
-aucun outil de price check n'y marchait : [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2)
-ne voit pas les raccourcis sous Wayland et son overlay s'ouvre comme une fenêtre
-normale. Waytrade, conçu pour Wayland, exige que le jeu tourne avec le pilote
-Wayland de Wine, et chez moi PoE 2 plante dans ce mode (boucle de
-`vkCreateSwapchainKHR: SuboptimalKHR`). Repli sur une session i3 : là, Exiled
-Exchange 2 marche, mais son overlay est un calque transparent plein écran qui
-oblige à faire tourner picom, lequel compose alors chaque image du jeu (environ
-une demi-seconde de latence). D'où cet outil : le moteur et le design de Waytrade
-(que j'aime beaucoup), mais dans une petite fenêtre **opaque** sous X11, sans
-compositeur, et sans toucher au jeu.
+I play PoE 2 on NixOS. My everyday session is niri (Wayland), and no price
+checker worked there: [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2)
+doesn't see its hotkeys under Wayland, and its overlay opens as a regular
+window. Waytrade, built for Wayland, needs the game on Wine's Wayland driver, and
+on my machine PoE 2 crashes in that mode (a `vkCreateSwapchainKHR: SuboptimalKHR`
+loop). So, an i3 session instead: Exiled Exchange 2 works there, but its overlay
+is a full-screen transparent layer, which needs picom running, and picom then
+composites every frame of the game (about half a second of input lag). Hence
+this tool: Waytrade's engine and design (which I really like), in a small
+**opaque** X11 window, with no compositor and without touching the game.
 
-**Vibe codé** : ce projet a été écrit en une soirée en pair-programming avec une
-IA, en partant du code de Waytrade. Il marche chez moi, il est peu testé ailleurs ;
-lisez le code avant de vous y fier.
+**Vibe-coded**: this was written in an evening, pair-programming with an AI,
+starting from Waytrade's code. It works on my machine and has seen little
+testing elsewhere; read the code before relying on it.
 
-- **Moteur** : `poe-waytrade-daemon`, le démon Rust de Waytrade (à installer à
-  part, voir plus bas) : lecture de l'objet, prix poe.ninja, recherche de trade
-  (via un Chrome headless), limites de requêtes de GGG.
-- **Interface** : `ui/` — le panneau de Waytrade (`price_check.rml` + `theme.rcss`)
-  refait en HTML/CSS/JS. `theme.css` est converti de `theme.rcss.upstream`.
-- **Coquille** : `pricecheck/app.py` — Python + GTK3 + WebKitGTK. Une fenêtre
-  *override-redirect* opaque (ne vole pas le focus du jeu, pas besoin de picom).
+- **Engine**: `poe-waytrade-daemon`, Waytrade's Rust daemon (installed
+  separately, see below): item parsing, poe.ninja prices, trade searches
+  (through a headless Chrome), GGG's rate limits.
+- **UI**: `ui/`, Waytrade's panel (`price_check.rml` + `theme.rcss`) redone in
+  HTML/CSS/JS. `theme.css` is converted from `theme.rcss.upstream`.
+- **Shell**: `pricecheck/app.py`, Python + GTK3 + WebKitGTK. An opaque
+  *override-redirect* window: it never takes focus from the game and needs no
+  compositor.
 
-## Installation
+## Install
 
-Dépendances : Python 3 avec PyGObject et python-xlib, GTK 3, WebKitGTK 4.1
-(`WebKit2` 4.1), glib-networking, `xdotool`, `xclip`, `xprop`, et
-`poe-waytrade-daemon` dans le `PATH` (compilé depuis
-[poe-waytrade](https://github.com/Maselkov/poe-waytrade), dossier `daemon/`).
-Google Chrome ou Chromium pour les recherches de trade.
+Dependencies: Python 3 with PyGObject and python-xlib, GTK 3, WebKitGTK 4.1
+(`WebKit2` 4.1), glib-networking, `xdotool`, `xclip`, `xprop`, and
+`poe-waytrade-daemon` on the `PATH` (built from
+[poe-waytrade](https://github.com/Maselkov/poe-waytrade), its `daemon/`
+directory). Google Chrome or Chromium for trade searches.
 
-    git clone … && cd poe-pricecheck
+    git clone https://github.com/D-XIII/faustus && cd faustus
     PYTHONPATH=$PWD python3 -m pricecheck serve
 
-Dans la config i3 :
+In your i3 config:
 
-    exec --no-startup-id env PYTHONPATH=/chemin/vers/poe-pricecheck python3 -m pricecheck serve
+    exec --no-startup-id env PYTHONPATH=/path/to/faustus python3 -m pricecheck serve
 
-`patches/poe-waytrade-unique-base.patch` : correctif optionnel pour le démon (un
-unique dont le site de trade ne connaît pas la base, par ex. une version
-transformée par une ascendance, ne trouvait aucune annonce).
+`patches/poe-waytrade-unique-base.patch`: an optional fix for the daemon. A
+unique whose base the trade site doesn't know (for instance one transformed by
+an ascendancy) found no listings.
 
-## Pièges rencontrés
+## Pitfalls we hit
 
-- **Clics perdus dans le panneau** : Wine capture la souris quand le jeu confine
-  le curseur. Dans le préfixe Proton du jeu (`compatdata/2694490/pfx/user.reg`,
-  jeu fermé) : section `[Software\\Wine\\X11 Driver]` avec `"GrabPointer"="N"` et
+- **Clicks not reaching the panel**: Wine grabs the pointer when the game
+  confines the cursor. In the game's Proton prefix
+  (`compatdata/2694490/pfx/user.reg`, with the game closed), add a
+  `[Software\\Wine\\X11 Driver]` section with `"GrabPointer"="N"` and
   `"GrabFullscreen"="N"`.
-- **Page blanche sur NVIDIA** : géré (`WEBKIT_DISABLE_DMABUF_RENDERER=1`).
-- **picom** : inutile pour cet outil ; s'il tourne, ne pas exclure PoE de
-  `unredir-if-possible`, sinon chaque image du jeu passe par lui.
-- **Disposition de clavier** : le raccourci est saisi par code de touche, pas
-  par symbole (une touche morte ne casse rien).
+- **Blank page on NVIDIA**: handled (`WEBKIT_DISABLE_DMABUF_RENDERER=1`).
+- **picom**: not needed for this tool. If it runs, don't exclude PoE from
+  `unredir-if-possible`, or every game frame goes through it.
+- **Keyboard layout**: the hotkey is grabbed by keycode, not keysym, so a dead
+  key layout doesn't break it.
 
-## Utilisation
+## Usage
 
-- `poe-pricecheck serve` tourne en fond (lancé par i3 au démarrage).
-- En jeu : survoler un objet, **Ctrl+D** — saisi par l'outil seulement quand PoE est la
-  fenêtre active (`pricecheck/hotkey.py`, python-xlib), libre partout ailleurs.
-  L'outil envoie Ctrl+Alt+C (copie détaillée PoE 2), lit le presse-papier puis le
-  restaure, et ouvre le panneau à côté de la souris.
-- Le panneau reste ouvert jusqu'au × ou à un clic dans le jeu (`POE_PRICECHECK_AUTOCLOSE=1` :
-  fermeture quand la souris s'éloigne, sauf après un clic dans le panneau).
-- Pas de clavier dans le panneau (le jeu garde le focus) : molette sur les
-  valeurs min/max, curseurs à la souris.
+- `poe-pricecheck serve` runs in the background (started by i3 at login).
+- In game: hover an item and press **Ctrl+D**. The key is grabbed only while
+  PoE is the active window (`pricecheck/hotkey.py`, python-xlib) and left alone
+  everywhere else. The tool sends Ctrl+Alt+C (PoE 2's advanced copy), reads the
+  clipboard and puts it back, and opens the panel next to the mouse.
+- The panel stays open until × or a click in the game
+  (`POE_PRICECHECK_AUTOCLOSE=1`: it closes when the mouse moves away, unless
+  you clicked in it). Drag it by its header.
+- No keyboard in the panel (the game keeps focus): use the mouse wheel on the
+  min/max values and drag the sliders.
+- Waystones open on their map check (mark mods as deadly, warning or good, three
+  profiles); the gear opens the settings.
 
-## Commandes
+## Commands
 
-    # poe-pricecheck = python3 -m pricecheck (avec PYTHONPATH sur ce dossier)
-    poe-pricecheck serve            # processus résident
-    poe-pricecheck check            # le price check (raccourci i3)
-    poe-pricecheck show item.txt    # afficher un objet sauvegardé (tests)
+    # poe-pricecheck = python3 -m pricecheck (with PYTHONPATH pointing here)
+    poe-pricecheck serve            # resident process
+    poe-pricecheck check            # run a price check (what the hotkey does)
+    poe-pricecheck show item.txt    # show a saved item (testing)
     poe-pricecheck close | quit
 
-Dernier objet copié : `~/.local/state/poe-pricecheck/last-item.txt`.
-Variables : `POE_PRICECHECK_ANY_WINDOW=1` (pas de vérif de la fenêtre du jeu),
-`POE_PRICECHECK_DEBUG=1` (inspecteur WebKit), `POE_PRICECHECK_COPY_KEY`.
+Last copied item: `~/.local/state/poe-pricecheck/last-item.txt`.
+Environment: `POE_PRICECHECK_HOTKEY` (default `ctrl+d`),
+`POE_PRICECHECK_ANY_WINDOW=1` (don't check for the game window),
+`POE_PRICECHECK_DEBUG=1` (WebKit inspector), `POE_PRICECHECK_COPY_KEY`.
 
 ## Tests
 
-`test/test.html?f=<fixture>` rend un objet de `fixtures/` dans un navigateur
-(`fixtures/upstream` = objets d'exemple de Waytrade, `fixtures/game` = objets
-copiés en jeu, `fixtures/responses` = réponses réelles du démon) :
+`test/test.html?f=<fixture>` renders an item from `fixtures/` in a browser
+(`fixtures/upstream`: Waytrade's sample items, `fixtures/game`: items copied in
+game, `fixtures/responses`: real daemon replies):
 
     google-chrome-stable --headless=new --allow-file-access-from-files \
       --window-size=372,1000 --screenshot=out.png "file://$PWD/test/test.html?f=bow-rare-elemental"
 
-## Licence et origines
+## Licence and credits
 
-poe-pricecheck est distribué sous **GPL-3.0-or-later** (voir `LICENSE`), parce
-qu'il dérive de [Waytrade](https://github.com/Maselkov/poe-waytrade)
-(© Maselkov, GPL-3.0-or-later) :
+Faustus is released under the **GPL-3.0-or-later** (see `LICENSE`), as it
+derives from [Waytrade](https://github.com/Maselkov/poe-waytrade)
+(© Maselkov, GPL-3.0-or-later):
 
-- `ui/theme.css` est converti de `assets/ui/theme.rcss` de Waytrade ;
-- `ui/app.js` reprend la structure de `price_check.rml`, `map_check.rml`,
-  `settings.rml` et la logique d'affichage de `src/ui.cpp` / `price_check.cpp` ;
-- `ui/gear.png` vient de `assets/ui/` ;
-- `fixtures/upstream/` sont les objets d'exemple de `daemon/fixtures/poe2/items`.
+- `ui/theme.css` is converted from Waytrade's `assets/ui/theme.rcss`;
+- `ui/app.js` follows the structure of `price_check.rml`, `map_check.rml` and
+  `settings.rml`, and the display logic of `src/ui.cpp` / `price_check.cpp`;
+- `ui/gear.png` comes from `assets/ui/`;
+- `fixtures/upstream/` are the sample items from `daemon/fixtures/poe2/items`.
 
-Icône (`ui/icon/`) : « Hood » par [Lorc](https://lorcblog.blogspot.com/),
-[game-icons.net](https://game-icons.net/1x1/lorc/hood.html), sous
-[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recolorée et posée sur un fond.
-Le nom fait référence à Faustus, le marchand du Currency Exchange de PoE.
+Icon (`ui/icon/`): "Hood" by [Lorc](https://lorcblog.blogspot.com/),
+[game-icons.net](https://game-icons.net/1x1/lorc/hood.html), under
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recoloured on a
+background. The name refers to Faustus, who runs the Currency Exchange in PoE.
 
-Polices : Inter et Cinzel, sous SIL Open Font License (`ui/fonts/*-OFL.txt`).
-Le démon de prix (`poe-waytrade-daemon`) n'est pas inclus : c'est le programme de
-Waytrade, appelé tel quel.
+Fonts: Inter and Cinzel, under the SIL Open Font License (`ui/fonts/*-OFL.txt`).
+The price daemon (`poe-waytrade-daemon`) isn't included: it's Waytrade's
+program, called as is.
