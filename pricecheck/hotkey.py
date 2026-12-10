@@ -47,10 +47,8 @@ class Hotkey(threading.Thread):
             ev = self.d.next_event()
             if ev.type == X.PropertyNotify and ev.atom == self.NET_ACTIVE:
                 self.update()
-            elif ev.type in (X.KeyPress, X.KeyRelease):
-                self.log("hotkey event", "press" if ev.type == X.KeyPress else "release", ev.detail, hex(ev.state))
-                if ev.type == X.KeyRelease and ev.detail == self.keycode:
-                    self.on_press()
+            elif ev.type == X.KeyRelease and ev.detail == self.keycode:
+                self.on_press()
 
     def active_class(self):
         try:

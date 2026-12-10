@@ -168,7 +168,7 @@ class Panel:
             log("bad message", e)
             return
         kind = msg.get("type")
-        if kind not in ("size", "req"):
+        if kind not in ("size", "req", "lock", "dragstart"):
             log("page:", kind)
         if kind == "ready":
             self.ready = True
@@ -289,12 +289,6 @@ class Panel:
         inside = wx <= x < wx + w and wy <= y < wy + h
         near = wx - slack <= x < wx + w + slack and wy - slack <= y < wy + h + slack
         if self.locked:
-            # Debug: buttons seen over the panel (do clicks reach X at all?).
-            root = Gdk.get_default_root_window()
-            _, _, _, m = root.get_device_position(pointer)
-            if inside and m & Gdk.ModifierType.BUTTON1_MASK and not getattr(self, "_dbg_btn", False):
-                log("pointer: button 1 down over the panel at", x, y)
-            self._dbg_btn = bool(inside and m & Gdk.ModifierType.BUTTON1_MASK)
             # Closed by × or by a click outside (in the game).
             root = Gdk.get_default_root_window()
             _, _, _, mask = root.get_device_position(pointer)
