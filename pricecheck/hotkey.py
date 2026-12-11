@@ -28,8 +28,9 @@ def parse(combo):
 
 
 class Hotkey(threading.Thread):
-    def __init__(self, combo, is_game, on_press, log):
+    def __init__(self, combo, is_game, on_press, log, on_focus=None):
         super().__init__(daemon=True)
+        self.on_focus = on_focus        # game focused or not: called from this thread
         self.mask, self.keyname = parse(combo)
         self.is_game = is_game          # WM_CLASS text -> bool
         self.on_press = on_press        # called from this thread
@@ -65,6 +66,8 @@ class Hotkey(threading.Thread):
         want = self.is_game(self.active_class())
         if want == self.grabbed:
             return
+        if self.on_focus:
+            self.on_focus(want)
         for locks in _LOCKS:
             if want:
                 self.root.grab_key(self.keycode, self.mask | locks, False, X.GrabModeAsync, X.GrabModeAsync)
@@ -75,10 +78,10 @@ class Hotkey(threading.Thread):
         self.log("hotkey", "grabbed" if want else "released", "keycode", self.keycode, "mask", hex(self.mask))
 
 
-def start(is_game, on_press, log):
+def start(is_game, on_press, log, on_focus=None):
     combo = os.environ.get("POE_PRICECHECK_HOTKEY", "ctrl+d")
     try:
-        h = Hotkey(combo, is_game, on_press, log)
+        h = Hotkey(combo, is_game, on_press, log, on_focus)
         h.start()
         return h
     except BadAccess:

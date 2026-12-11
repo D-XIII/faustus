@@ -167,6 +167,8 @@ class Panel:
         self.entered = False
         self.busy = False
         self.locked = False
+        self.suspended = False
+        self.focus_serial = 0
         self.pressed = False
         self.user_pos = None
         self.drag = None
@@ -265,6 +267,7 @@ class Panel:
         self.entered = False
         self.locked = False
         self.user_pos = None  # a new check puts it back in its usual place
+        self.suspended = False
         # Stays open until × or a click in the game (POE_PRICECHECK_AUTOCLOSE=1:
         # closes when the mouse moves away, like Waytrade's quick look).
         self.locked = not os.environ.get("POE_PRICECHECK_AUTOCLOSE")
@@ -279,9 +282,33 @@ class Panel:
             self.shown = True
 
     def hide(self):
+        self.suspended = False
         if self.shown:
             self.win.hide()
             self.shown = False
+
+    # Only with the game: when another window takes the focus (kitty, another
+    # workspace), the panel is hidden and can't be clicked; back in the game,
+    # it comes back as it was. A short delay rides out focus blips.
+    def on_game_focus(self, game):
+        if os.environ.get("POE_PRICECHECK_ANY_WINDOW"):
+            return
+        self.focus_serial += 1
+        serial = self.focus_serial
+        if game:
+            if self.suspended:
+                self.suspended = False
+                self.win.show_all()
+                self.shown = True
+            return
+
+        def suspend():
+            if serial == self.focus_serial and self.shown:
+                self.win.hide()
+                self.shown = False
+                self.suspended = True
+            return False
+        GLib.timeout_add(150, suspend)
 
     # "Move away to close": once the mouse has been on the panel, leaving it
     # (with some slack) closes it; before that, moving far from where the
@@ -429,7 +456,8 @@ def serve():
 
     GLib.io_add_watch(sock.fileno(), GLib.IO_IN, on_conn)
     hotkey.start(lambda klass: any(c in klass for c in GAME_CLASSES),
-                 lambda: GLib.idle_add(panel.check), log)
+                 lambda: GLib.idle_add(panel.check), log,
+                 lambda game: GLib.idle_add(panel.on_game_focus, game))
     threading.Thread(target=lambda: daemon.ensure_running(), daemon=True).start()
     Gtk.main()
     return 0
