@@ -81,7 +81,8 @@ an ascendancy) found no listings.
 - In game: hover an item and press **Ctrl+D**. The keys are grabbed only while
   PoE is the active window (`pricecheck/hotkey.py`, python-xlib) and left alone
   everywhere else. The tool sends Ctrl+Alt+C (PoE 2's advanced copy), reads the
-  clipboard once, and opens the panel next to the mouse.
+  clipboard, puts back what it held before, and opens the panel next to the
+  mouse.
 - The panel stays open until × or a click in the game; it hides while another
   window has the focus. Drag it by its header.
 - No keyboard in the panel (the game keeps focus): use the mouse wheel on the
@@ -101,7 +102,6 @@ price check):
 - Escape closing the panel;
 - Ctrl+wheel over the game switching stash tabs (one Left/Right arrow per
   notch; over the stash itself and over the panel the wheel is left alone);
-- putting back what the clipboard held before the copy.
 
 ## What Faustus reads and sends
 
@@ -113,9 +113,9 @@ Following GGG's [rules for third-party tools](https://www.pathofexile.com/develo
   Nothing is ever sent because of something read from the screen or the
   clipboard, and nothing runs on a timer.
 - **Read**: the clipboard once per key press (the item the game just copied;
-  the copy is awaited, not polled), plus once before it with "Restore the
-  clipboard" on. The screen around the mouse once per key press, only with
-  the art match on. Never the game's memory, files or logs.
+  the copy is awaited, not polled), plus once before it, to put back what it held
+  ("Restore the clipboard", on by default). The screen around the mouse once
+  per key press, only with the art match on. Never the game's memory, files or logs.
 - **Online**, through `poe-waytrade-daemon`: poe.ninja for prices; the trade
   site only when you click Search (following its `X-Rate-Limit-*` headers,
   without any account session); the wiki when you use its key. With

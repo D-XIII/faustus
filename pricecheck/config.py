@@ -22,7 +22,7 @@ DEFAULTS = {
     "map_check": "off",          # waystones open on their map check rather than their price
     "escape": "off",             # Escape closes the panel (taken from the game only while it's open)
     "stash_scroll": "off",       # Ctrl+wheel over the game: previous/next stash tab
-    "restore_clipboard": "off",  # put back what the clipboard held before the copy
+    "restore_clipboard": "on",   # put back what the clipboard held before the copy (reads it first)
 }
 
 # The choices the settings page offers (the panel can't read a key: the game

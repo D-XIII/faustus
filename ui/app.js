@@ -881,6 +881,7 @@ function faustusHtml(btn) {
           + choice("hotkey", "Key", "Hover an item in the game and press it (grabbed only while the game is active)")
           + choice("trade_mode", "Trade searches", "On the trade site: Search opens it in your browser, nothing is searched from here")
           + onOff("autoclose", "Close when the mouse leaves", "Else it stays until × or a click in the game")
+          + onOff("restore_clipboard", "Restore the clipboard", "Reads what it held before the copy and puts it back")
           + `<div class="setting-row">${text("Size", "For high resolution screens")}`
           + (pinned("scale") ? `<div class="step-value fixed">${scale}%</div>`
              : `<div class="stepper"><div class="step" data-act="cfg_scale" data-v="-10">−</div>`
@@ -892,8 +893,7 @@ function faustusHtml(btn) {
        + onOff("map_check", "Waystones open on their map check", "Else on their price; the panel switches between the two")
        + choice("wiki_hotkey", "Wiki key", "Opens the hovered item's page on poe2wiki.net")
        + onOff("escape", "Escape closes the panel", "Escape is taken from the game while the panel is open")
-       + onOff("stash_scroll", "Ctrl+wheel changes stash tab", "Each notch sends one Left or Right arrow to the game")
-       + onOff("restore_clipboard", "Restore the clipboard", "Reads what it held before the copy and puts it back");
+       + onOff("stash_scroll", "Ctrl+wheel changes stash tab", "Each notch sends one Left or Right arrow to the game");
     return h;
 }
 
