@@ -355,6 +355,8 @@ function search() {
 }
 
 function openTrade() { request("TRADEOPEN\n" + tradeBody()).catch(() => {}); }
+// "On the trade site" (trade_mode): nothing is searched from the panel.
+const siteOnly = () => !!(CFG && CFG.values.trade_mode === "site");
 
 function changed() { if (S.reply.searched) S.stale = true; render(); }
 
@@ -369,7 +371,8 @@ function prepare(preset) {
 
 const actions = {
     close: () => post({ type: "close" }),
-    search, open_trade: openTrade,
+    search() { siteOnly() ? openTrade() : search(); },
+    open_trade: openTrade,
     toggle_filter(i) { const f = S.filters.find(f => f.index === i); f.enabled = !f.enabled; changed(); },
     toggle_base() { if (S.preset === "base") return; S.base_only = !S.base_only; changed(); },
     toggle_preset() { prepare(S.preset === "base" ? "normal" : "base"); },
@@ -412,7 +415,7 @@ const actions = {
             render();
         }).catch(() => {});
     },
-    toggle_orbs_only() { S.orbs_only = !S.orbs_only; S.stale = false; search(); },
+    toggle_orbs_only() { S.orbs_only = !S.orbs_only; S.stale = false; siteOnly() ? render() : search(); },
 };
 
 // An unidentified unique checked as the one named: its name under the rarity
@@ -637,7 +640,8 @@ function tradeHtml(rep) {
     h += `<div class="results">`;
     if (S.error) h += `<div class="error">${esc(S.error)}</div>`;
     if (!rep.searched) {
-        h += `<div class="actions"><div class="button" data-act="search">${S.searching ? "Searching…" : "Search"}</div>`
+        h += siteOnly() ? `<div class="actions"><div class="button" data-act="open_trade">Search on the trade site</div></div>`
+           : `<div class="actions"><div class="button" data-act="search">${S.searching ? "Searching…" : "Search"}</div>`
            + `<div class="button secondary" data-act="open_trade">Open on trade site</div></div>`;
     } else {
         if (S.stale) h += `<div class="stale-note">Filters changed. Search again to update.</div>`;
@@ -828,10 +832,11 @@ function settingsHtml() {
     } else {
         const row = (l, val) => `<div class="about-row"><div class="about-label">${l}</div><div class="about-value">${esc(val)}</div></div>`;
         h += row("Prices for", SET.league) + row("Hotkey", keyLabel(cfgValue("hotkey", "ctrl+d")))
-           + row("Wiki", keyLabel(cfgValue("wiki_hotkey", "ctrl+alt+d")))
+           + row("Wiki", keyLabel(cfgValue("wiki_hotkey", "off")))
            + row("Copy key", "Ctrl+Alt+C") + row("Daemon", "poe-waytrade-daemon " + SET.version)
            + row("Daemon log", SET.log) + row("Tool log", "journalctl --user | grep pricecheck")
            + row("Source", "github.com/D-XIII/faustus");
+        h += `<div class="setting-foot">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div>`;
     }
     h += `</div></div>`;
     const where = SET.tab === 2 ? "Saved in " + (CFG ? CFG.path : "~/.config/faustus") : "Saved for Waytrade too";
@@ -849,42 +854,46 @@ function setConfig(key, value) {
     post({ type: "config_set", key, value });
 }
 
-// The Faustus tab: the X11 tool's keys and panel (config.py).
+// The Faustus tab: the X11 tool's own settings (config.py). What isn't the
+// price check itself is off until turned on (GGG's guidelines for tools).
+const CHOICE_LABELS = { panel: "In the panel", site: "On the trade site" };
 function faustusHtml(btn) {
     if (!CFG) return `<div class="setting-foot">Loading…</div>`;
     const v = CFG.values, pinned = k => CFG.pinned.includes(k);
-    const choice = (key, label, desc) => {
-        let h = `<div class="setting-row"><div class="setting-text"><div class="setting-name">${label}</div>`
-              + `<div class="setting-desc">${desc}</div></div></div>`;
-        if (pinned(key)) return h + `<div class="step-value fixed">${esc(keyLabel(v[key]))}</div>`
+    const label = c => CHOICE_LABELS[c] || keyLabel(c);
+    const text = (name, desc) => `<div class="setting-text"><div class="setting-name">${name}</div><div class="setting-desc">${desc}</div></div>`;
+    const choice = (key, name, desc) => {
+        let h = `<div class="setting-row">${text(name, desc)}</div>`;
+        if (pinned(key)) return h + `<div class="step-value fixed">${esc(label(v[key]))}</div>`
                                   + `<div class="setting-foot">Set by an environment variable, which overrides this.</div>`;
         h += `<div class="button-row">`;
-        for (const c of CFG.choices[key]) h += btn(v[key] === c, "cfg_set", ` data-k="${key}" data-v="${c}"`, esc(keyLabel(c)));
+        for (const c of CFG.choices[key]) h += btn(v[key] === c, "cfg_set", ` data-k="${key}" data-v="${c}"`, esc(label(c)));
         return h + `</div>`;
     };
-    const onOff = (key, label, desc) => {
-        let h = `<div class="setting-row"><div class="setting-text"><div class="setting-name">${label}</div>`
-              + `<div class="setting-desc">${desc}</div></div>`;
+    const onOff = (key, name, desc) => {
+        const h = `<div class="setting-row">${text(name, desc)}`;
         if (pinned(key)) return h + `<div class="step-value fixed">${v[key] === "on" ? "On" : "Off"}</div></div>`;
         return h + `<div class="button-row toggle">` + btn(v[key] === "on", "cfg_set", ` data-k="${key}" data-v="on"`, "On")
                  + btn(v[key] !== "on", "cfg_set", ` data-k="${key}" data-v="off"`, "Off") + `</div></div>`;
     };
     const scale = parseInt(v.scale, 10) || 100;
-    let h = `<div class="group-label">Keys</div>`
-          + choice("hotkey", "Price check", "Hover an item in the game and press it")
-          + choice("wiki_hotkey", "Wiki", "Opens the hovered item's page on poe2wiki.net")
-          + `<div class="setting-foot">Grabbed only while the game is the active window.</div>`;
-    h += `<div class="group-label spaced">Panel</div>`
-       + onOff("autoclose", "Close when the mouse leaves", "Else it stays until × or a click in the game")
-       + onOff("escape", "Escape closes it", "Escape is taken from the game only while the panel is open")
-       + `<div class="setting-row"><div class="setting-text"><div class="setting-name">Size</div>`
-       + `<div class="setting-desc">For high resolution screens</div></div>`
-       + (pinned("scale") ? `<div class="step-value fixed">${scale}%</div>`
-          : `<div class="stepper"><div class="step" data-act="cfg_scale" data-v="-10">−</div>`
-            + `<div class="step-value">${scale}%</div><div class="step" data-act="cfg_scale" data-v="10">+</div></div>`)
-       + `</div>`;
-    h += `<div class="group-label spaced">Stash</div>`
-       + onOff("stash_scroll", "Ctrl+wheel changes tab", "Anywhere over the game, like over the stash's tabs");
+    let h = `<div class="group-label">Price check</div>`
+          + choice("hotkey", "Key", "Hover an item in the game and press it (grabbed only while the game is active)")
+          + choice("trade_mode", "Trade searches", "On the trade site: Search opens it in your browser, nothing is searched from here")
+          + onOff("autoclose", "Close when the mouse leaves", "Else it stays until × or a click in the game")
+          + `<div class="setting-row">${text("Size", "For high resolution screens")}`
+          + (pinned("scale") ? `<div class="step-value fixed">${scale}%</div>`
+             : `<div class="stepper"><div class="step" data-act="cfg_scale" data-v="-10">−</div>`
+               + `<div class="step-value">${scale}%</div><div class="step" data-act="cfg_scale" data-v="10">+</div></div>`)
+          + `</div>`;
+    h += `<div class="group-label spaced">Extras</div>`
+       + `<div class="setting-foot">Off unless you turn them on: they go beyond the price check.</div>`
+       + onOff("art_match", "Unidentified uniques by their art", "Reads the screen around the mouse once, at the key press, to tell which unique it is")
+       + onOff("map_check", "Waystones open on their map check", "Else on their price; the panel switches between the two")
+       + choice("wiki_hotkey", "Wiki key", "Opens the hovered item's page on poe2wiki.net")
+       + onOff("escape", "Escape closes the panel", "Escape is taken from the game while the panel is open")
+       + onOff("stash_scroll", "Ctrl+wheel changes stash tab", "Each notch sends one Left or Right arrow to the game")
+       + onOff("restore_clipboard", "Restore the clipboard", "Reads what it held before the copy and puts it back");
     return h;
 }
 

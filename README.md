@@ -2,6 +2,8 @@
 
 # Faustus
 
+> This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 Path of Exile 2 price checking for Linux on **X11 (i3)**, with the look and the
 price engine of [Waytrade](https://github.com/Maselkov/poe-waytrade) (GPL-3.0).
 
@@ -79,28 +81,57 @@ an ascendancy) found no listings.
 - In game: hover an item and press **Ctrl+D**. The keys are grabbed only while
   PoE is the active window (`pricecheck/hotkey.py`, python-xlib) and left alone
   everywhere else. The tool sends Ctrl+Alt+C (PoE 2's advanced copy), reads the
-  clipboard and puts it back, and opens the panel next to the mouse.
-- **Ctrl+Alt+D** opens the hovered item's page on poe2wiki.net.
-- **Unidentified uniques** are told apart by their art when their base has
-  several: the pixels around the mouse are kept at the hotkey and matched by
-  the daemon, as Waytrade does ("matched by art" in the subtitle). Set
-  `POE_PRICECHECK_ART_DUMP=/tmp/art.ppm` to see what was sent.
-- **Ctrl+wheel** over the game switches stash tabs (sends Left/Right); over the
-  stash itself and over the panel the wheel is left alone.
-- The panel stays open until ×, **Escape** or a click in the game; it hides
-  while another window has the focus. Drag it by its header.
+  clipboard once, and opens the panel next to the mouse.
+- The panel stays open until × or a click in the game; it hides while another
+  window has the focus. Drag it by its header.
 - No keyboard in the panel (the game keeps focus): use the mouse wheel on the
   min/max values and drag the sliders.
-- Waystones open on their map check (mark mods as deadly, warning or good, three
-  profiles); the gear opens the settings.
+- The gear opens the settings.
+
+**Extras**, off unless you turn them on in the settings (they go beyond the
+price check):
+
+- unidentified uniques told apart by their art, when their base has several:
+  the screen around the mouse is read once, at the key press, and matched by
+  the daemon, as Waytrade does ("matched by art" in the subtitle;
+  `POE_PRICECHECK_ART_DUMP=/tmp/art.ppm` saves what was sent);
+- waystones opening on their map check (mark mods as deadly, warning or good,
+  three profiles) rather than their price;
+- a wiki key (Ctrl+Alt+D, Ctrl+W or F6): the hovered item's page on poe2wiki.net;
+- Escape closing the panel;
+- Ctrl+wheel over the game switching stash tabs (one Left/Right arrow per
+  notch; over the stash itself and over the panel the wheel is left alone);
+- putting back what the clipboard held before the copy.
+
+## What Faustus reads and sends
+
+Following GGG's [rules for third-party tools](https://www.pathofexile.com/developer/docs)
+(macros and overlays):
+
+- **Sent to the game**: Ctrl+Alt+C once per press of the price check (or wiki)
+  key, nothing else; with the stash scroll on, one arrow key per wheel notch.
+  Nothing is ever sent because of something read from the screen or the
+  clipboard, and nothing runs on a timer.
+- **Read**: the clipboard once per key press (the item the game just copied;
+  the copy is awaited, not polled), plus once before it with "Restore the
+  clipboard" on. The screen around the mouse once per key press, only with
+  the art match on. Never the game's memory, files or logs.
+- **Online**, through `poe-waytrade-daemon`: poe.ninja for prices; the trade
+  site only when you click Search (following its `X-Rate-Limit-*` headers,
+  without any account session); the wiki when you use its key. With
+  "Trade searches: On the trade site", Search opens the search in your own
+  browser and the tool queries nothing on pathofexile.com.
+
+GGG doesn't approve third-party tools and may change its rules: use it at
+your own risk.
 
 ## Settings
 
 The gear opens them. *Price check* and *Waystone* are the daemon's (shared
-with Waytrade). *Faustus* holds this tool's: the price check and wiki keys
-(a fixed list: the panel can't read a key while the game has the keyboard),
-closing when the mouse leaves, Escape, the panel's size (70 to 200 %, for
-high resolution screens) and the stash scroll. They're saved in
+with Waytrade). *Faustus* holds this tool's: the price check key (a fixed
+list: the panel can't read a key while the game has the keyboard), where
+trade searches happen, closing when the mouse leaves, the panel's size (70 to
+200 %, for high resolution screens), and the extras above. They're saved in
 `~/.config/faustus/config.json`.
 
 ## Commands
@@ -114,7 +145,7 @@ high resolution screens) and the stash scroll. They're saved in
 
 Last copied item: `~/.local/state/poe-pricecheck/last-item.txt`.
 Environment (wins over the settings file): `POE_PRICECHECK_HOTKEY` (default
-`ctrl+d`), `POE_PRICECHECK_WIKI_HOTKEY` (`ctrl+alt+d`),
+`ctrl+d`), `POE_PRICECHECK_WIKI_HOTKEY` (default `off`),
 `POE_PRICECHECK_AUTOCLOSE=1`, `POE_PRICECHECK_SCALE` (percent). Also
 `POE_PRICECHECK_ANY_WINDOW=1` (don't check for the game window),
 `POE_PRICECHECK_DEBUG=1` (WebKit inspector), `POE_PRICECHECK_COPY_KEY`,

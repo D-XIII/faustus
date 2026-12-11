@@ -10,13 +10,19 @@ import os
 
 PATH = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "faustus", "config.json")
 
+# Off by default: everything that isn't the price check itself (GGG's
+# guidelines ask tools to keep to what the user knowingly turns on).
 DEFAULTS = {
     "hotkey": "ctrl+d",          # price check
-    "wiki_hotkey": "ctrl+alt+d",  # the item's page on poe2wiki.net ("off": none)
+    "trade_mode": "panel",       # panel: trade searches shown in the panel; site: opened on the trade site
     "autoclose": "off",          # on: closes when the mouse moves away
-    "escape": "on",              # Escape closes the panel (only while it's open)
-    "stash_scroll": "on",        # Ctrl+wheel over the game: previous/next stash tab
     "scale": "100",              # panel size, percent
+    "wiki_hotkey": "off",        # the item's page on poe2wiki.net
+    "art_match": "off",          # unidentified uniques told by their art (reads the screen at the hotkey)
+    "map_check": "off",          # waystones open on their map check rather than their price
+    "escape": "off",             # Escape closes the panel (taken from the game only while it's open)
+    "stash_scroll": "off",       # Ctrl+wheel over the game: previous/next stash tab
+    "restore_clipboard": "off",  # put back what the clipboard held before the copy
 }
 
 # The choices the settings page offers (the panel can't read a key: the game
@@ -25,10 +31,10 @@ DEFAULTS = {
 CHOICES = {
     "hotkey": ["ctrl+d", "alt+d", "ctrl+e", "f5"],
     "wiki_hotkey": ["ctrl+alt+d", "ctrl+w", "f6", "off"],
-    "autoclose": ["on", "off"],
-    "escape": ["on", "off"],
-    "stash_scroll": ["on", "off"],
+    "trade_mode": ["panel", "site"],
 }
+for _k in ("autoclose", "art_match", "map_check", "escape", "stash_scroll", "restore_clipboard"):
+    CHOICES[_k] = ["on", "off"]
 SCALE_RANGE = (70, 200)
 
 ENV = {

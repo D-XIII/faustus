@@ -11,7 +11,9 @@ window's _NET_ACTIVE_WINDOW and owns every grab:
   Waytrade's stash_scroll); over the stash itself, or over the panel, the
   wheel event is handed back untouched.
 
-Keys trigger on release, so the passive grab is over when the copy key
+GGG's rules for tools: every key sent to the game answers one manual input
+(a key press, a wheel notch) with one action; nothing is ever sent because
+of what was read from the screen or the clipboard. Keys trigger on release, so the passive grab is over when the copy key
 (Ctrl+Alt+C) is sent to the game. Other threads change what is grabbed
 through `call()`, which runs the change on this thread (python-xlib isn't
 thread safe) and wakes its select loop.
@@ -85,6 +87,7 @@ class XThread(threading.Thread):
         self.wake_r, self.wake_w = os.pipe()
         self.taps = queue.Queue()
         self.pending = 0
+        self.last_wheel = 0.0
         self.pending_lock = threading.Lock()
 
     # -- called from other threads
@@ -244,6 +247,7 @@ class XThread(threading.Thread):
         self.d.flush()
         if keep:
             with self.pending_lock:
+                self.last_wheel = time.monotonic()
                 step = 1 if ev.detail == 5 else -1   # down: next tab
                 self.pending = max(-_MAX_PENDING, min(_MAX_PENDING, self.pending + step))
             self.taps.put(1)
@@ -279,6 +283,10 @@ class XThread(threading.Thread):
             self.taps.get()
             while True:
                 with self.pending_lock:
+                    # Only for real wheel notches, just turned: one tap each
+                    # (GGG's macro rule: one action per manual input).
+                    if time.monotonic() - self.last_wheel > 1.0:
+                        self.pending = 0
                     if self.pending == 0:
                         break
                     code = right if self.pending > 0 else left

@@ -18,6 +18,7 @@ keeps its direct path to the screen.
 import base64
 import json
 import os
+import select
 import socket
 import subprocess
 import sys
@@ -36,6 +37,7 @@ gi.require_version("WebKit2", "4.1")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, WebKit2  # noqa: E402
 from Xlib import X, display as xdisplay  # noqa: E402
+from Xlib.ext import xfixes  # noqa: E402
 
 from . import config, daemon, hotkey  # noqa: E402
 
@@ -89,12 +91,13 @@ MAP_CLASSES = ("Maps", "Misc Map Items", "Contracts", "Heist Contracts", "Bluepr
                "Expedition Logbooks", "Waystones")
 
 
-def first_request(item):
-    """Like Waytrade: a waystone (magic or rare) opens on its map check; the
-    panel switches to its price check. Everything else is priced."""
+def first_request(item, map_first=False):
+    """Everything is priced; with map_first (the "map_check" setting), like
+    Waytrade, a waystone (magic or rare) opens on its map check. The panel
+    switches between the two."""
     klass = next((l[12:].strip() for l in item.splitlines() if l.startswith("Item Class: ")), "")
     rarity = next((l[8:].strip() for l in item.splitlines() if l.startswith("Rarity: ")), "")
-    if klass in MAP_CLASSES and klass != "Expedition Logbooks" and rarity != "Normal":
+    if map_first and klass in MAP_CLASSES and klass != "Expedition Logbooks" and rarity != "Normal":
         return "MAPCHECK\n" + item
     return "PRICE\n" + item
 
@@ -109,33 +112,45 @@ def press_copy_key():
     seq = ["xdotool"]
     for m in mods:
         seq += ["keydown", m]
-    seq += ["sleep", "0.04", "keydown", key, "sleep", "0.06", "keyup", key, "sleep", "0.03"]
+    seq += ["sleep", "0.04", "keydown", key, "sleep", "0.08", "keyup", key, "sleep", "0.03"]
     for m in reversed(mods):
         seq += ["keyup", m]
     run(seq)
 
 
-def copy_item():
-    """The hovered item's text, copied with the game's key; the clipboard put back."""
-    saved = clipboard_get()
-    clipboard_set("")
-    time.sleep(0.03)
-    item = None
-    # The game reads the keyboard once a frame: an instant xdotool "key" is
-    # often missed. Hold each key a few frames, and try again if nothing came.
-    for attempt in range(3):
+def copy_item(restore=False):
+    """The hovered item's text, copied with the game's key.
+
+    GGG's rules for tools: one action sent to the game per key press, and the
+    clipboard read once per key press. So the copy key is sent once (held a
+    few frames: the game reads the keyboard once a frame), the clipboard's
+    owner change is awaited (XFixes) rather than polled, and the clipboard is
+    read once. `restore`: what it held before is read first and put back.
+    """
+    saved = clipboard_get() if restore else None
+    d = xdisplay.Display()
+    changed = False
+    try:
+        first = d.query_extension("XFIXES").first_event
+        d.xfixes_query_version()
+        d.xfixes_select_selection_input(d.screen().root, d.intern_atom("CLIPBOARD"),
+                                        xfixes.XFixesSetSelectionOwnerNotifyMask)
+        d.sync()
         press_copy_key()
-        deadline = time.monotonic() + (0.35 if attempt < 2 else 0.8)
-        while time.monotonic() < deadline:
-            time.sleep(0.025)
-            text = clipboard_get()
-            if text and text.startswith("Item Class:"):
-                item = text
-                break
-        if item:
-            break
-        log("copy: nothing after attempt", attempt + 1)
-    if saved is not None and not (saved.startswith("Item Class:")):
+        deadline = time.monotonic() + 1.0
+        while not changed and time.monotonic() < deadline:
+            while d.pending_events():
+                if d.next_event().type == first + xfixes.XFixesSelectionNotify:
+                    changed = True
+            if not changed:
+                select.select([d.fileno()], [], [], max(0, deadline - time.monotonic()))
+    finally:
+        d.close()
+    text = clipboard_get() if changed else None
+    item = text if text and text.startswith("Item Class:") else None
+    if not item:
+        log("copy: nothing" if not changed else "copy: not an item")
+    if saved is not None and changed and not saved.startswith("Item Class:"):
         clipboard_set(saved)
     return item
 
@@ -513,32 +528,36 @@ class Panel:
         mon = (g.x, g.y, g.width, g.height)
         cell = g.height * CELL_PER_HEIGHT
         hidden = False
-        if self.shown:
+        art = self.cfg.on("art_match")
+        if art and self.shown:
             wx, wy = self.win.get_position()
             w, h = self.size
             if wx < x + 2.5 * cell and x - 2.5 * cell < wx + w and wy < y + 4.5 * cell and y - 4.5 * cell < wy + h:
                 self.unmap()
                 hidden = True
-        threading.Thread(target=self.check_thread, args=(self.check_id, x, y, mon, hidden), daemon=True).start()
+        threading.Thread(target=self.check_thread, args=(self.check_id, x, y, mon, hidden, art), daemon=True).start()
 
-    def check_thread(self, check_id, x, y, mon, hidden):
+    def check_thread(self, check_id, x, y, mon, hidden, art):
         try:
             if hidden:
                 time.sleep(0.06)  # the game's next frame where the panel was
-            try:
-                cap = capture_around(x, y, mon)
-            except Exception as e:  # noqa: BLE001
-                log("capture failed:", e)
-                cap = None
-            item = copy_item()
+            # The screen is read once, at the key press, and only with the
+            # "art_match" setting on.
+            cap = None
+            if art:
+                try:
+                    cap = capture_around(x, y, mon)
+                except Exception as e:  # noqa: BLE001
+                    log("capture failed:", e)
+            item = copy_item(self.cfg.on("restore_clipboard"))
             log("copied", (item or "nothing").split("\n")[2:3])
             if not item:
-                GLib.idle_add(self.show_status, "No item under the mouse (nothing was copied).", False)
+                GLib.idle_add(self.show_status, "Nothing was copied: press the key again over an item.", False)
                 return
             self.save_last(item)
             try:
                 daemon.ensure_running()
-                reply = daemon.request(first_request(item), timeout=30)
+                reply = daemon.request(first_request(item, self.cfg.on("map_check")), timeout=30)
             except Exception as e:  # noqa: BLE001
                 GLib.idle_add(self.show_status, "Price service unavailable: %s" % e, True)
                 return
@@ -570,8 +589,9 @@ class Panel:
 
         def work():
             try:
-                item = copy_item()
+                item = copy_item(self.cfg.on("restore_clipboard"))
                 if not item:
+                    GLib.idle_add(self.show_status, "Nothing was copied: press the key again over an item.", False)
                     return
                 daemon.ensure_running()
                 reply = daemon.request("WIKI\n" + item, timeout=15)
@@ -641,7 +661,7 @@ def serve():
 
             def work():
                 daemon.ensure_running()
-                reply = daemon.request(first_request(item), timeout=30)
+                reply = daemon.request(first_request(item, panel.cfg.on("map_check")), timeout=30)
                 GLib.idle_add(panel.show_item, item, reply)
             threading.Thread(target=work, daemon=True).start()
         return True
