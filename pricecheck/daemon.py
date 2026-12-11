@@ -67,7 +67,8 @@ def ensure_running(log_path=None):
            if k not in drop and not k.startswith(("NIX_", "IN_NIX_SHELL"))}
     env["POE_WAYTRADE_GAME"] = "poe2"
     log = open(log_path or os.path.expanduser("~/.local/state/poe-pricecheck/daemon.log"), "a")
-    subprocess.Popen(["poe-waytrade-daemon"], env=env, stdout=log, stderr=log,
+    binary = os.environ.get("POE_PRICECHECK_DAEMON", "poe-waytrade-daemon")
+    subprocess.Popen([binary], env=env, stdout=log, stderr=log,
                      stdin=subprocess.DEVNULL, start_new_session=True)
     for _ in range(50):
         time.sleep(0.1)

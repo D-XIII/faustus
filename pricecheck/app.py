@@ -2,17 +2,20 @@
 
 One resident process (`poe-pricecheck serve`, started by i3) holds an
 undecorated, override-redirect GTK window with a WebKit view of ui/index.html.
-The i3 hotkey runs `poe-pricecheck check`, which pokes the resident process
-over an abstract Unix socket. The check:
+Its hotkey (Ctrl+D, grabbed only while the game is active: hotkey.py), or
+`poe-pricecheck check` over an abstract Unix socket, runs a check:
 
-  1. the hovered item is copied with the game's own key (Ctrl+Alt+C, via
-     xdotool), the clipboard saved before and restored after;
+  1. the pixels around the mouse are kept (an unidentified unique can then
+     be told by its art), and the hovered item is copied with the game's own
+     key (Ctrl+Alt+C, via xdotool), the clipboard saved before and restored
+     after;
   2. the item text goes to poe-waytrade-daemon (Waytrade's price service);
-  3. the panel opens next to the mouse and closes when it moves away.
+  3. the panel opens next to the mouse, until × or a click in the game.
 
 The window is opaque and small: no compositor (picom) is needed, so the game
 keeps its direct path to the screen.
 """
+import base64
 import json
 import os
 import socket
@@ -30,9 +33,11 @@ os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("WebKit2", "4.1")
-from gi.repository import Gdk, GLib, Gtk, WebKit2  # noqa: E402
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, WebKit2  # noqa: E402
+from Xlib import X, display as xdisplay  # noqa: E402
 
-from . import daemon, hotkey  # noqa: E402
+from . import config, daemon, hotkey  # noqa: E402
 
 CONTROL = "\0" + os.environ.get("POE_PRICECHECK_CONTROL", "poe-pricecheck")
 UI_DIR = os.environ.get("POE_PRICECHECK_UI", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui"))
@@ -40,6 +45,8 @@ STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/
 GAME_CLASSES = ("steam_app_2694490", "pathofexile")
 WIDTH = 372
 COPY_KEY = os.environ.get("POE_PRICECHECK_COPY_KEY", "ctrl+alt+c")
+# PoE's inventory cell, as a share of the game's height (Waytrade's kCellPerHeight).
+CELL_PER_HEIGHT = 52.67 / 1080
 
 
 def log(*args):
@@ -133,6 +140,82 @@ def copy_item():
     return item
 
 
+# ---------------------------------------------------------------- art capture
+#
+# Waytrade keeps the game's frame around the cursor when it copies an item;
+# if the daemon then says the item is an unidentified unique whose base has
+# several arts ("art <w> <h>"), it sends the pixels around the item and the
+# daemon tells which unique it is (MATCHART, daemon/src/art.rs). Without a
+# compositor the screen is the game's frame: X11 hands us those pixels.
+
+class Capture:
+    def __init__(self, width, height, rgb, cursor_x, cursor_y, cell):
+        self.width, self.height, self.rgb = width, height, rgb
+        self.cursor_x, self.cursor_y, self.cell = cursor_x, cursor_y, cell
+
+
+def capture_around(cx, cy, mon):
+    """The screen around (cx, cy), big enough for any item there (2x4 cells
+    and a half), cut to the monitor `mon` (x, y, w, h) the game fills."""
+    mx, my, mw, mh = mon
+    cell = mh * CELL_PER_HEIGHT
+    x0, x1 = max(mx, int(cx - 2.5 * cell)), min(mx + mw, int(cx + 2.5 * cell) + 1)
+    y0, y1 = max(my, int(cy - 4.5 * cell)), min(my + mh, int(cy + 4.5 * cell) + 1)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    d = xdisplay.Display()
+    try:
+        img = d.screen().root.get_image(x0, y0, x1 - x0, y1 - y0, X.ZPixmap, 0xFFFFFFFF)
+    finally:
+        d.close()
+    w, h, data = x1 - x0, y1 - y0, img.data
+    if len(data) < w * h * 4:
+        return None
+    # 32 bits a pixel, BGRX: to RGB.
+    rgb = bytearray(w * h * 3)
+    rgb[0::3], rgb[1::3], rgb[2::3] = data[2::4][:w * h], data[1::4][:w * h], data[0::4][:w * h]
+    return Capture(w, h, bytes(rgb), cx - x0, cy - y0, cell)
+
+
+def art_request(cap, art_w, art_h, item):
+    """price_check.cpp match_art: the pixels around the item, as big as the
+    item can be (plus half a cell); cells over 40 px averaged down (the
+    daemon compares at ~48 px)."""
+    half_w, half_h = (art_w + 0.5) * cap.cell, (art_h + 0.5) * cap.cell
+    x0, x1 = max(0, int(cap.cursor_x - half_w)), min(cap.width, int(cap.cursor_x + half_w) + 1)
+    y0, y1 = max(0, int(cap.cursor_y - half_h)), min(cap.height, int(cap.cursor_y + half_h) + 1)
+    k = max(1, int(cap.cell / 40))
+    w, h = (x1 - x0) // k, (y1 - y0) // k
+    if w <= 0 or h <= 0:
+        return None
+    pb = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(cap.rgb), GdkPixbuf.Colorspace.RGB, False, 8,
+                                         cap.width, cap.height, cap.width * 3)
+    pb = pb.new_subpixbuf(x0, y0, x1 - x0, y1 - y0)
+    if k > 1 or pb.get_rowstride() != (x1 - x0) * 3:
+        pb = pb.scale_simple(w, h, GdkPixbuf.InterpType.TILES)
+    stride, raw = pb.get_rowstride(), pb.read_pixel_bytes().get_data()
+    rgb = b"".join(raw[y * stride:y * stride + w * 3] for y in range(h))
+    header = "%d %d %.1f %.1f %.2f" % (w, h, (cap.cursor_x - x0) / k, (cap.cursor_y - y0) / k, cap.cell / k)
+    dump = os.environ.get("POE_PRICECHECK_ART_DUMP")
+    if dump:
+        # The pixels sent, to check what the match sees (header in a comment).
+        with open(dump, "wb") as f:
+            f.write(b"P6\n# %s\n%d %d\n255\n" % (header.encode(), w, h) + rgb)
+        log("art pixels saved to", dump, header)
+    return "MATCHART\n" + header + "\n" + base64.b64encode(rgb).decode() + "\n" + item
+
+
+def reply_art(reply):
+    for line in reply.splitlines():
+        f = line.split("\t")
+        if f[0] == "art" and len(f) >= 3:
+            try:
+                return int(f[1]), int(f[2])
+            except ValueError:
+                return None
+    return None
+
+
 # ---------------------------------------------------------------- the panel
 
 class Panel:
@@ -141,8 +224,11 @@ class Panel:
         # 1440p) and WebKit scales the page by it: 1 CSS px = 1 pixel instead,
         # like Waytrade's panel at scale 1.
         Gtk.Settings.get_default().props.gtk_xft_dpi = 96 * 1024
+        self.cfg = config.Config()
+        self.scale = self.cfg.scale()
+        self.xt = None          # hotkey.XThread, once started
         self.win = Gtk.Window(type=Gtk.WindowType.POPUP)
-        self.win.set_default_size(WIDTH, 120)
+        self.win.set_default_size(self.width(), 120)
         self.win.set_resizable(False)
         self.win.set_keep_above(True)
         icon = os.path.join(UI_DIR, "icon", "faustus-128.png")
@@ -158,6 +244,7 @@ class Panel:
         settings.set_allow_file_access_from_file_urls(True)
         settings.set_enable_developer_extras(bool(os.environ.get("POE_PRICECHECK_DEBUG")))
         self.view.connect("context-menu", lambda *a: not os.environ.get("POE_PRICECHECK_DEBUG"))
+        self.view.set_zoom_level(self.scale)
         self.win.add(self.view)
         self.view.load_uri("file://" + os.path.realpath(os.path.join(UI_DIR, "index.html")))
 
@@ -172,9 +259,46 @@ class Panel:
         self.pressed = False
         self.user_pos = None
         self.drag = None
-        self.size = (WIDTH, 120)
+        self.size = (self.width(), 120)
+        self.css_h = 120
         self.max_h = 800
+        self.check_id = 0
         GLib.timeout_add(25, self.watch_pointer)
+
+    def width(self):
+        return round(WIDTH * self.scale)
+
+    # Every map and unmap goes through these: the X thread grabs Escape and
+    # leaves the wheel alone over the panel while it's on screen.
+    def map(self):
+        self.win.show_all()
+        self.shown = True
+        if self.xt:
+            self.xt.set_panel(True, self.win.get_window().get_xid())
+
+    def unmap(self):
+        self.win.hide()
+        self.shown = False
+        if self.xt:
+            self.xt.set_panel(False)
+
+    # -- Faustus's settings (config.py)
+    def apply_config(self):
+        if self.xt:
+            self.xt.set_bindings({"price": self.cfg.get("hotkey"), "wiki": self.cfg.get("wiki_hotkey")})
+            self.xt.set_stash_scroll(self.cfg.on("stash_scroll"))
+            self.xt.set_escape(self.cfg.on("escape"))
+        scale = self.cfg.scale()
+        if scale != self.scale:
+            self.scale = scale
+            self.view.set_zoom_level(scale)
+            self.max_h = 0  # resend, in the new CSS pixels
+            self.resize(self.css_h)
+
+    def send_config(self, error=None):
+        v = self.cfg.view()
+        v["error"] = error
+        self.js("setConfig", v)
 
     # -- JS bridge
     def js(self, fn, *args):
@@ -200,6 +324,13 @@ class Panel:
             self.resize(int(msg.get("h", 120)))
         elif kind == "close":
             self.hide()
+        elif kind == "config_get":
+            self.send_config()
+        elif kind == "config_set":
+            err = self.cfg.set(msg.get("key", ""), msg.get("value", ""))
+            if not err:
+                self.apply_config()
+            self.send_config(err)
         elif kind == "dragstart":
             # Dragging the header moves the panel (like Waytrade's); the X
             # window has no window manager to do it, so we follow the pointer.
@@ -246,17 +377,19 @@ class Panel:
         px = max(g.x + 8, px)
         self.win.move(px, py)
 
-    def resize(self, h):
+    def resize(self, css_h):
+        """The page's height in CSS pixels; the window's is that times the zoom."""
+        self.css_h = css_h
         x, y = self.origin
         g = self.monitor_geometry(x, y)
         limit = g.height - 16
         if limit != self.max_h:
             self.max_h = limit
-            self.js("setMaxHeight", limit)
-        h = min(h, limit)
-        if (WIDTH, h) != self.size:
-            self.size = (WIDTH, h)
-            self.win.resize(WIDTH, h)
+            self.js("setMaxHeight", int(limit / self.scale))
+        h = min(round(css_h * self.scale), limit)
+        if (self.width(), h) != self.size:
+            self.size = (self.width(), h)
+            self.win.resize(*self.size)
         if self.shown:
             self.place()
 
@@ -270,7 +403,7 @@ class Panel:
         self.suspended = False
         # Stays open until × or a click in the game (POE_PRICECHECK_AUTOCLOSE=1:
         # closes when the mouse moves away, like Waytrade's quick look).
-        self.locked = not os.environ.get("POE_PRICECHECK_AUTOCLOSE")
+        self.locked = not self.cfg.on("autoclose")
         self.drag = None
         # A button already held in the game (moving the character) when the
         # panel opens isn't a click outside it.
@@ -278,14 +411,12 @@ class Panel:
         self.pressed = bool(mask & (Gdk.ModifierType.BUTTON1_MASK | Gdk.ModifierType.BUTTON3_MASK))
         self.place()
         if not self.shown:
-            self.win.show_all()
-            self.shown = True
+            self.map()
 
     def hide(self):
         self.suspended = False
         if self.shown:
-            self.win.hide()
-            self.shown = False
+            self.unmap()
 
     # Only with the game: when another window takes the focus (kitty, another
     # workspace), the panel is hidden and can't be clicked; back in the game,
@@ -298,14 +429,12 @@ class Panel:
         if game:
             if self.suspended:
                 self.suspended = False
-                self.win.show_all()
-                self.shown = True
+                self.map()
             return
 
         def suspend():
             if serial == self.focus_serial and self.shown:
-                self.win.hide()
-                self.shown = False
+                self.unmap()
                 self.suspended = True
             return False
         GLib.timeout_add(150, suspend)
@@ -375,10 +504,32 @@ class Panel:
                 log("not the game:", klass.strip())
                 return
         self.busy = True
-        threading.Thread(target=self.check_thread, daemon=True).start()
+        self.check_id += 1
+        # The screen around the mouse, for an unidentified unique's art: not
+        # with the panel over it.
+        seat = Gdk.Display.get_default().get_default_seat()
+        _, x, y = seat.get_pointer().get_position()
+        g = self.monitor_geometry(x, y)
+        mon = (g.x, g.y, g.width, g.height)
+        cell = g.height * CELL_PER_HEIGHT
+        hidden = False
+        if self.shown:
+            wx, wy = self.win.get_position()
+            w, h = self.size
+            if wx < x + 2.5 * cell and x - 2.5 * cell < wx + w and wy < y + 4.5 * cell and y - 4.5 * cell < wy + h:
+                self.unmap()
+                hidden = True
+        threading.Thread(target=self.check_thread, args=(self.check_id, x, y, mon, hidden), daemon=True).start()
 
-    def check_thread(self):
+    def check_thread(self, check_id, x, y, mon, hidden):
         try:
+            if hidden:
+                time.sleep(0.06)  # the game's next frame where the panel was
+            try:
+                cap = capture_around(x, y, mon)
+            except Exception as e:  # noqa: BLE001
+                log("capture failed:", e)
+                cap = None
             item = copy_item()
             log("copied", (item or "nothing").split("\n")[2:3])
             if not item:
@@ -392,8 +543,47 @@ class Panel:
                 GLib.idle_add(self.show_status, "Price service unavailable: %s" % e, True)
                 return
             GLib.idle_add(self.show_item, item, reply)
+            art = reply_art(reply)
+            if art and cap:
+                self.match_art(check_id, cap, art, item)
         finally:
             self.busy = False
+
+    def match_art(self, check_id, cap, art, item):
+        try:
+            req = art_request(cap, art[0], art[1], item)
+            if not req:
+                return
+            reply = daemon.request(req, timeout=30)
+        except Exception as e:  # noqa: BLE001
+            log("art match failed:", e)
+            return
+        log("art match:", " ".join(l for l in reply.splitlines() if l.startswith(("status", "matched"))))
+        if check_id == self.check_id:
+            GLib.idle_add(self.js, "artMatch", item, reply)
+
+    # -- the wiki key: the hovered item's page on poe2wiki.net, opened by the daemon.
+    def wiki(self):
+        if self.busy:
+            return
+        self.busy = True
+
+        def work():
+            try:
+                item = copy_item()
+                if not item:
+                    return
+                daemon.ensure_running()
+                reply = daemon.request("WIKI\n" + item, timeout=15)
+                f = dict(l.split("\t", 1) for l in reply.splitlines() if "\t" in l)
+                log("wiki:", f.get("status"), f.get("title") or f.get("message", ""))
+                if f.get("status") != "ok":
+                    GLib.idle_add(self.show_status, f.get("message") or "No wiki page for this item.", False)
+            except Exception as e:  # noqa: BLE001
+                GLib.idle_add(self.show_status, "Price service unavailable: %s" % e, True)
+            finally:
+                self.busy = False
+        threading.Thread(target=work, daemon=True).start()
 
     def save_last(self, item):
         try:
@@ -440,6 +630,8 @@ def serve():
             panel.check()
         elif cmd == "close":
             panel.hide()
+        elif cmd == "wiki":
+            panel.wiki()
         elif cmd == "quit":
             Gtk.main_quit()
         elif cmd.startswith("show "):
@@ -455,9 +647,11 @@ def serve():
         return True
 
     GLib.io_add_watch(sock.fileno(), GLib.IO_IN, on_conn)
-    hotkey.start(lambda klass: any(c in klass for c in GAME_CLASSES),
-                 lambda: GLib.idle_add(panel.check), log,
-                 lambda game: GLib.idle_add(panel.on_game_focus, game))
+    keys = {"price": panel.check, "wiki": panel.wiki, "escape": panel.hide}
+    panel.xt = hotkey.start(lambda klass: any(c in klass for c in GAME_CLASSES), log,
+                            lambda name: GLib.idle_add(keys[name]),
+                            lambda game: GLib.idle_add(panel.on_game_focus, game))
+    panel.apply_config()
     threading.Thread(target=lambda: daemon.ensure_running(), daemon=True).start()
     Gtk.main()
     return 0
@@ -481,9 +675,9 @@ def main(argv=None):
     cmd = argv[0] if argv else "serve"
     if cmd == "serve":
         return serve()
-    if cmd in ("check", "close", "quit"):
+    if cmd in ("check", "close", "quit", "wiki"):
         return send(cmd)
     if cmd == "show" and len(argv) > 1:
         return send("show " + os.path.abspath(argv[1]))
-    print("usage: poe-pricecheck serve | check | close | show <item.txt>", file=sys.stderr)
+    print("usage: poe-pricecheck serve | check | wiki | close | quit | show <item.txt>", file=sys.stderr)
     return 2

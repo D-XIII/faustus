@@ -43,7 +43,7 @@ function parseReply(text) {
         status: "", message: "", title: "", subtitle: "", league: "", age: -1,
         prices: [], filters: [], options: {}, listings: [], searched: false,
         summary: null, total: "", url: "",
-        map_stats: [], map_mods: [], profile: 1,
+        map_stats: [], map_mods: [], profile: 1, art: null, matched: "",
     };
     let cur = null;
     for (const line of text.split("\n")) {
@@ -91,6 +91,10 @@ function parseReply(text) {
         case "mod": r.map_mods.push({ key: f[0] || "", text: f[1] || "", marks: (f[2] || "---").padEnd(3, "-") }); break;
         case "profile": r.profile = parseInt(f[0], 10) || 1; break;
         case "url": r.url = f[0] || ""; break;
+        // An unidentified unique whose base has several arts (its size in
+        // cells), and which one the art match found ("A / B" when alike).
+        case "art": r.art = { w: parseInt(f[0], 10) || 0, h: parseInt(f[1], 10) || 0 }; break;
+        case "matched": r.matched = f[0] || ""; break;
         }
     }
     if (r.title === "Divine Orb") for (const p of r.prices) p.divine_orb = true;
@@ -295,9 +299,33 @@ window.pc = {
         ok ? p.resolve(text) : p.reject(new Error(text));
     },
     setMaxHeight(h) { maxHeight = h; render(); },
+    // The art match's reply (MATCHART) for `item`: one unique, checked as
+    // that one; several that look alike, the list narrowed to them.
+    artMatch(item, text) {
+        if (!S || S.item !== item || S.reply.status !== "ok") return;
+        const r = parseReply(text);
+        if (r.status !== "ok" || !r.matched) return;
+        if (!r.matched.includes(" / ")) { checkAs(r.matched, "matched by art", locked); return; }
+        const keep = S.other;
+        S = fromReply(item, r);
+        S.other = keep;
+        S.note = "matched by art";
+        render();
+    },
+    // Faustus's own settings (pricecheck/config.py).
+    setConfig(v) {
+        CFG = v;
+        if (SET) {
+            if (v.error) { SET.note = v.error; SET.noteError = true; }
+            else if (SET.cfgSaving) { SET.note = "Saved"; SET.noteError = false; }
+            SET.cfgSaving = false;
+            render();
+        }
+    },
     setLocked(v) { locked = v; const el = document.querySelector(".hint"); if (el) el.textContent = hintText(); },
 };
 let locked = false;
+let CFG = null;   // Faustus's settings: { values, pinned, choices, scale_range, path }
 const hintText = () => (S && S.reply && S.reply.status === "map" ? "Click a mod to mark it \u00b7 right-click to go back"
                         : S && S.reply && S.reply.status === "ok" && S.reply.prices.some(p => p.unique) ? "Click a unique to search for it"
                         : locked ? "Click \u00d7 or in the game to close" : "Move away to close");
@@ -355,10 +383,7 @@ const actions = {
     // (price_check.cpp check_as: its name under the rarity line).
     pick_unique(i) {
         const name = S.reply.prices[i] && S.reply.prices[i].unique;
-        if (!name) return;
-        const item = S.item.replace(/^(Rarity: [^\n]*\n)/m, "$1" + name + "\n");
-        request("PRICE\n" + item).then(text => { window.pc.show(item, text); locked = true; window.pc.setLocked(true); })
-            .catch(() => {});
+        if (name) checkAs(name, "", true);
     },
     week_range(_i, el) { cycleWeekRange(el.dataset.ref); },
     // Map check (ui.cpp sync_map, price_check.cpp cycle_mod/set_profile).
@@ -389,6 +414,18 @@ const actions = {
     },
     toggle_orbs_only() { S.orbs_only = !S.orbs_only; S.stale = false; search(); },
 };
+
+// An unidentified unique checked as the one named: its name under the rarity
+// line, as if identified (price_check.cpp check_as).
+function checkAs(name, note, lock) {
+    const item = S.item.replace(/^(Rarity: [^\n]*\n)/m, "$1" + name + "\n");
+    request("PRICE\n" + item).then(text => {
+        window.pc.show(item, text);
+        S.note = note;
+        if (lock) { locked = true; window.pc.setLocked(true); }
+        render();
+    }).catch(() => {});
+}
 
 // A filter's bound, nudged a step by the wheel (no keyboard: the game keeps it).
 function nudge(index, field, dir) {
@@ -471,6 +508,7 @@ function headHtml(rep) {
     const ilvl = (/^Item Level: (\d+)/m.exec(S.item) || [])[1] || "";
     let sub = rep.subtitle || (!rar || klass.includes(rar) ? klass : rar + " · " + klass);
     if (ilvl && !rep.subtitle) sub += " · ilvl " + ilvl;
+    if (S.note) sub += " · " + S.note;
     if (sub) h += `<div class="subtitle">${esc(sub)}</div>`;
     return h + `</div>`;
 }
@@ -724,6 +762,12 @@ Object.assign(actions, {
         setSetting("min_percent", String(v));
     },
     toggle_setting(_i, el) { setSetting(el.dataset.k, el.dataset.v); },
+    cfg_set(_i, el) { setConfig(el.dataset.k, el.dataset.v); },
+    cfg_scale(_i, el) {
+        const [lo, hi] = CFG.scale_range;
+        const v = Math.max(lo, Math.min(hi, (parseInt(CFG.values.scale, 10) || 100) + parseInt(el.dataset.v, 10)));
+        setConfig("scale", String(v));
+    },
     settings_profile(p) {
         SET.profile = p; render();
         request("MAPPROFILE\n" + p).then(() => loadSettings(true)).catch(() => {});
@@ -736,7 +780,7 @@ Object.assign(actions, {
 });
 
 function settingsHtml() {
-    const v = SET.values, tabs = ["Price check", "Waystone check", "About"];
+    const v = SET.values, tabs = ["Price check", "Waystone", "Faustus", "About"];
     const btn = (on, act, extra, label) => `<div class="${cls("button", on && "on")}" data-act="${act}"${extra}>${label}</div>`;
     const onOff = (key, label, desc) => `<div class="setting-row"><div class="setting-text"><div class="setting-name">${label}</div>`
         + `<div class="setting-desc">${desc}</div></div><div class="button-row toggle">`
@@ -779,16 +823,68 @@ function settingsHtml() {
            + `<div class="group-label spaced">Marks</div><div class="setting-row"><div class="setting-text">`
            + `<div class="setting-name">Reset this profile</div><div class="setting-desc">Back to the default deadly and warning mods</div></div>`
            + `<div class="${cls("button", SET.armed && "warn")}" data-act="map_reset">${SET.armed ? "Click again to reset" : "Reset…"}</div></div>`;
+    } else if (SET.tab === 2) {
+        h += faustusHtml(btn);
     } else {
         const row = (l, val) => `<div class="about-row"><div class="about-label">${l}</div><div class="about-value">${esc(val)}</div></div>`;
-        h += row("Prices for", SET.league) + row("Hotkey", "Ctrl+D (POE_PRICECHECK_HOTKEY)")
+        h += row("Prices for", SET.league) + row("Hotkey", keyLabel(cfgValue("hotkey", "ctrl+d")))
+           + row("Wiki", keyLabel(cfgValue("wiki_hotkey", "ctrl+alt+d")))
            + row("Copy key", "Ctrl+Alt+C") + row("Daemon", "poe-waytrade-daemon " + SET.version)
            + row("Daemon log", SET.log) + row("Tool log", "journalctl --user | grep pricecheck")
            + row("Source", "github.com/D-XIII/faustus");
     }
     h += `</div></div>`;
-    h += `<div class="settings-foot"><div class="${cls("note", SET.noteError && "error")}">${esc(SET.note || "Saved for Waytrade too")}</div>`
+    const where = SET.tab === 2 ? "Saved in " + (CFG ? CFG.path : "~/.config/faustus") : "Saved for Waytrade too";
+    h += `<div class="settings-foot"><div class="${cls("note", SET.noteError && "error")}">${esc(SET.note || where)}</div>`
        + `<div class="link" data-act="settings_close">Back</div></div>`;
+    return h;
+}
+
+const cfgValue = (k, dflt) => (CFG && CFG.values[k]) || dflt;
+const keyLabel = combo => combo === "off" ? "Off"
+    : combo.split("+").map(k => k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1)).join("+");
+
+function setConfig(key, value) {
+    SET.note = "Saving…"; SET.noteError = false; SET.cfgSaving = true; render();
+    post({ type: "config_set", key, value });
+}
+
+// The Faustus tab: the X11 tool's keys and panel (config.py).
+function faustusHtml(btn) {
+    if (!CFG) return `<div class="setting-foot">Loading…</div>`;
+    const v = CFG.values, pinned = k => CFG.pinned.includes(k);
+    const choice = (key, label, desc) => {
+        let h = `<div class="setting-row"><div class="setting-text"><div class="setting-name">${label}</div>`
+              + `<div class="setting-desc">${desc}</div></div></div>`;
+        if (pinned(key)) return h + `<div class="step-value fixed">${esc(keyLabel(v[key]))}</div>`
+                                  + `<div class="setting-foot">Set by an environment variable, which overrides this.</div>`;
+        h += `<div class="button-row">`;
+        for (const c of CFG.choices[key]) h += btn(v[key] === c, "cfg_set", ` data-k="${key}" data-v="${c}"`, esc(keyLabel(c)));
+        return h + `</div>`;
+    };
+    const onOff = (key, label, desc) => {
+        let h = `<div class="setting-row"><div class="setting-text"><div class="setting-name">${label}</div>`
+              + `<div class="setting-desc">${desc}</div></div>`;
+        if (pinned(key)) return h + `<div class="step-value fixed">${v[key] === "on" ? "On" : "Off"}</div></div>`;
+        return h + `<div class="button-row toggle">` + btn(v[key] === "on", "cfg_set", ` data-k="${key}" data-v="on"`, "On")
+                 + btn(v[key] !== "on", "cfg_set", ` data-k="${key}" data-v="off"`, "Off") + `</div></div>`;
+    };
+    const scale = parseInt(v.scale, 10) || 100;
+    let h = `<div class="group-label">Keys</div>`
+          + choice("hotkey", "Price check", "Hover an item in the game and press it")
+          + choice("wiki_hotkey", "Wiki", "Opens the hovered item's page on poe2wiki.net")
+          + `<div class="setting-foot">Grabbed only while the game is the active window.</div>`;
+    h += `<div class="group-label spaced">Panel</div>`
+       + onOff("autoclose", "Close when the mouse leaves", "Else it stays until × or a click in the game")
+       + onOff("escape", "Escape closes it", "Escape is taken from the game only while the panel is open")
+       + `<div class="setting-row"><div class="setting-text"><div class="setting-name">Size</div>`
+       + `<div class="setting-desc">For high resolution screens</div></div>`
+       + (pinned("scale") ? `<div class="step-value fixed">${scale}%</div>`
+          : `<div class="stepper"><div class="step" data-act="cfg_scale" data-v="-10">−</div>`
+            + `<div class="step-value">${scale}%</div><div class="step" data-act="cfg_scale" data-v="10">+</div></div>`)
+       + `</div>`;
+    h += `<div class="group-label spaced">Stash</div>`
+       + onOff("stash_scroll", "Ctrl+wheel changes tab", "Anywhere over the game, like over the stash's tabs");
     return h;
 }
 
@@ -1054,4 +1150,5 @@ document.addEventListener("mousedown", e => {
 document.addEventListener("mouseenter", () => post({ type: "enter" }));
 document.addEventListener("mouseleave", () => post({ type: "leave" }));
 setTimeout(() => loadSettings(false), 500);
+post({ type: "config_get" });
 post({ type: "ready", dpr: window.devicePixelRatio, iw: window.innerWidth });

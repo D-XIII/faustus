@@ -33,7 +33,17 @@ testing elsewhere; read the code before relying on it.
 
 ## Install
 
-Dependencies: Python 3 with PyGObject and python-xlib, GTK 3, WebKitGTK 4.1
+**NixOS / Nix** (flakes): the flake builds Faustus and the daemon (with the
+patch below), pinned to known-good nixpkgs:
+
+    nix run github:D-XIII/faustus -- serve          # try it
+    # or in your configuration: inputs.faustus.url = "github:D-XIII/faustus";
+    #   environment.systemPackages / home.packages = [ faustus.packages.x86_64-linux.default ];
+
+and in your i3 config: `exec --no-startup-id faustus serve`. Trade searches
+also need Google Chrome or Chromium on your `PATH` (not included).
+
+**Elsewhere**: dependencies: Python 3 with PyGObject and python-xlib, GTK 3, WebKitGTK 4.1
 (`WebKit2` 4.1), glib-networking, `xdotool`, `xclip`, `xprop`, and
 `poe-waytrade-daemon` on the `PATH` (built from
 [poe-waytrade](https://github.com/Maselkov/poe-waytrade), its `daemon/`
@@ -66,30 +76,49 @@ an ascendancy) found no listings.
 ## Usage
 
 - `poe-pricecheck serve` runs in the background (started by i3 at login).
-- In game: hover an item and press **Ctrl+D**. The key is grabbed only while
+- In game: hover an item and press **Ctrl+D**. The keys are grabbed only while
   PoE is the active window (`pricecheck/hotkey.py`, python-xlib) and left alone
   everywhere else. The tool sends Ctrl+Alt+C (PoE 2's advanced copy), reads the
   clipboard and puts it back, and opens the panel next to the mouse.
-- The panel stays open until × or a click in the game
-  (`POE_PRICECHECK_AUTOCLOSE=1`: it closes when the mouse moves away, unless
-  you clicked in it). Drag it by its header.
+- **Ctrl+Alt+D** opens the hovered item's page on poe2wiki.net.
+- **Unidentified uniques** are told apart by their art when their base has
+  several: the pixels around the mouse are kept at the hotkey and matched by
+  the daemon, as Waytrade does ("matched by art" in the subtitle). Set
+  `POE_PRICECHECK_ART_DUMP=/tmp/art.ppm` to see what was sent.
+- **Ctrl+wheel** over the game switches stash tabs (sends Left/Right); over the
+  stash itself and over the panel the wheel is left alone.
+- The panel stays open until ×, **Escape** or a click in the game; it hides
+  while another window has the focus. Drag it by its header.
 - No keyboard in the panel (the game keeps focus): use the mouse wheel on the
   min/max values and drag the sliders.
 - Waystones open on their map check (mark mods as deadly, warning or good, three
   profiles); the gear opens the settings.
+
+## Settings
+
+The gear opens them. *Price check* and *Waystone* are the daemon's (shared
+with Waytrade). *Faustus* holds this tool's: the price check and wiki keys
+(a fixed list: the panel can't read a key while the game has the keyboard),
+closing when the mouse leaves, Escape, the panel's size (70 to 200 %, for
+high resolution screens) and the stash scroll. They're saved in
+`~/.config/faustus/config.json`.
 
 ## Commands
 
     # poe-pricecheck = python3 -m pricecheck (with PYTHONPATH pointing here)
     poe-pricecheck serve            # resident process
     poe-pricecheck check            # run a price check (what the hotkey does)
+    poe-pricecheck wiki             # open the hovered item's wiki page
     poe-pricecheck show item.txt    # show a saved item (testing)
     poe-pricecheck close | quit
 
 Last copied item: `~/.local/state/poe-pricecheck/last-item.txt`.
-Environment: `POE_PRICECHECK_HOTKEY` (default `ctrl+d`),
+Environment (wins over the settings file): `POE_PRICECHECK_HOTKEY` (default
+`ctrl+d`), `POE_PRICECHECK_WIKI_HOTKEY` (`ctrl+alt+d`),
+`POE_PRICECHECK_AUTOCLOSE=1`, `POE_PRICECHECK_SCALE` (percent). Also
 `POE_PRICECHECK_ANY_WINDOW=1` (don't check for the game window),
-`POE_PRICECHECK_DEBUG=1` (WebKit inspector), `POE_PRICECHECK_COPY_KEY`.
+`POE_PRICECHECK_DEBUG=1` (WebKit inspector), `POE_PRICECHECK_COPY_KEY`,
+`POE_PRICECHECK_DAEMON` (the daemon's path).
 
 ## Tests
 
